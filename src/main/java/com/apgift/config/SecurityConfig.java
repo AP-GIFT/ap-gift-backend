@@ -72,6 +72,8 @@ public class SecurityConfig {
                     // Module 8: public delivery calendar and approved delivery areas (read-only)
                     auth.requestMatchers(HttpMethod.GET, ApiPaths.V1 + "/delivery/availability",
                             ApiPaths.V1 + "/delivery/areas").permitAll();
+                    // Module 7: enabled checkout payment methods (no bank account details)
+                    auth.requestMatchers(HttpMethod.GET, ApiPaths.V1 + "/payment-methods").permitAll();
                     auth.requestMatchers("/error").permitAll();
                     if (apiDocsEnabled) {
                         auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
