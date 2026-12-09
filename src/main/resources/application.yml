@@ -1,7 +1,10 @@
 # Shared settings for every environment.
-# Secrets and machine-specific values come from environment variables (see .env.example).
-# Spring Boot does NOT read .env files by itself; see README "Environment variables".
+# Secrets and machine-specific values come from environment variables or from a
+# git-ignored ".env" file in the project root (see .env.example). The import below
+# is what makes Spring read that file; real environment variables still win.
 spring:
+  config:
+    import: optional:file:.env[.properties]
   application:
     name: ap-gift-backend
   profiles:
@@ -10,6 +13,8 @@ spring:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:5} # small pool: Neon free tier and local dev
   jpa:
     open-in-view: false
     hibernate:
@@ -21,6 +26,11 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    # Migrations use a direct (non-pooled) connection when DB_DIRECT_URL is set,
+    # as Neon recommends. Otherwise they reuse the application URL.
+    url: ${DB_DIRECT_URL:${spring.datasource.url}}
+    user: ${spring.datasource.username}
+    password: ${spring.datasource.password}
   data:
     web:
       pageable:
