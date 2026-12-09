@@ -324,7 +324,8 @@ class CatalogIntegrationTest {
                 .andExpect(jsonPath("$.deliveries.status").value("UNAVAILABLE"))
                 .andExpect(jsonPath("$.inventory.status").value("AVAILABLE"))
                 .andExpect(jsonPath("$.quotations.status").value("UNAVAILABLE"))
-                .andExpect(jsonPath("$.designApprovals.status").value("UNAVAILABLE"));
+                .andExpect(jsonPath("$.designApprovals.status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.designApprovals.data.pendingDesignApprovals").isNumber());
         mockMvc.perform(bearer(get("/api/v1/admin/dashboard").param("from", "2026-12-06").param("to", "2026-12-01"),
                 owner)).andExpect(jsonPath("$.code").value("INVALID_DATE_RANGE"));
         mockMvc.perform(bearer(get("/api/v1/admin/products/summary"), owner))

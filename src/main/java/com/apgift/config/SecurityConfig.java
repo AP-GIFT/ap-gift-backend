@@ -21,7 +21,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  * Stateless JSON API secured with JWT bearer tokens (Issue #2). Public: health check,
  * register, login, refresh, logout, password recovery, auth capabilities, public business
  * information, file downloads (which check file visibility themselves) and the public catalog
- * (products and categories, Module 2), plus API docs in
+ * (products and categories, Module 2), carts and inquiry drafts for guests (Module 3), plus API docs in
  * the dev profile. {@code /api/v1/admin/**} is
  * OWNER only; everything else needs a valid token. Do not open more endpoints here
  * without a matching authorization rule. Method security ({@code @PreAuthorize}) is on.
@@ -64,6 +64,11 @@ public class SecurityConfig {
                     // Module 2: public catalog browsing for guests
                     auth.requestMatchers(HttpMethod.GET, ApiPaths.V1 + "/products", ApiPaths.V1 + "/products/*",
                             ApiPaths.V1 + "/categories").permitAll();
+                    // Module 3: guests may build carts, gift boxes, special requests and bulk inquiry drafts.
+                    // The services decide per action (guest cookie or customer token; owners are refused;
+                    // checkout drafts and inquiry submission need a customer login).
+                    auth.requestMatchers(ApiPaths.V1 + "/cart", ApiPaths.V1 + "/cart/**",
+                            ApiPaths.V1 + "/bulk-inquiries", ApiPaths.V1 + "/bulk-inquiries/**").permitAll();
                     auth.requestMatchers("/error").permitAll();
                     if (apiDocsEnabled) {
                         auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();

@@ -125,6 +125,29 @@ public class FileStorageService {
         }
     }
 
+    /**
+     * Opens a PRIVATE file whose access the calling module has already checked against its own records (for
+     * example a cart reference image or a design proof that belongs to the caller's cart or order). The file must
+     * have the expected purpose; unknown, deleted or mismatched files are 404.
+     */
+    @Transactional(readOnly = true)
+    public FileContent openAuthorized(Long fileId, String expectedPurpose) {
+        StoredFile file = findActive(fileId).filter(f -> f.getPurpose().equals(expectedPurpose))
+                .orElseThrow(FileStorageService::notFound);
+        try {
+            return new FileContent(file, storage.read(file.getStorageKey()));
+        } catch (IOException ex) {
+            log.warn("Stored file {} is missing from storage", file.getPublicId());
+            throw notFound();
+        }
+    }
+
+    /** A stored, not deleted file by its public id. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<StoredFile> findActiveByPublicId(UUID publicId) {
+        return publicId == null ? java.util.Optional.empty() : files.findByPublicIdAndDeletedAtIsNull(publicId);
+    }
+
     /** A stored, not deleted file by its internal id (for modules that keep the id as a foreign key). */
     @Transactional(readOnly = true)
     public java.util.Optional<StoredFile> findActive(Long id) {

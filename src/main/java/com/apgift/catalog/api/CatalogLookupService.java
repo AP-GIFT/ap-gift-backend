@@ -1,5 +1,6 @@
 package com.apgift.catalog.api;
 
+import com.apgift.catalog.category.CategoryRepository;
 import com.apgift.catalog.product.CustomizationFieldType;
 import com.apgift.catalog.product.FulfilmentType;
 import com.apgift.catalog.product.PricingMode;
@@ -36,10 +37,23 @@ public class CatalogLookupService {
 
     private final ProductRepository products;
     private final ProductVariantRepository variants;
+    private final CategoryRepository categories;
 
-    public CatalogLookupService(ProductRepository products, ProductVariantRepository variants) {
+    public CatalogLookupService(ProductRepository products, ProductVariantRepository variants,
+            CategoryRepository categories) {
         this.products = products;
         this.variants = variants;
+        this.categories = categories;
+    }
+
+    /** A category by id (Member 3 special sourcing and bulk inquiries). */
+    public record CategorySnapshot(Long id, String slug, String name, boolean active) {
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<CategorySnapshot> findCategory(long categoryId) {
+        return categories.findById(categoryId)
+                .map(c -> new CategorySnapshot(c.getId(), c.getSlug(), c.getName(), c.isActive()));
     }
 
     /**
