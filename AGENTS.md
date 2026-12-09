@@ -45,8 +45,8 @@ Java 21, Spring Boot 4.1, Maven wrapper, Spring Web MVC, Data JPA, Security, Val
 
 ## Commands
 
-`./mvnw test` (or `mvnw.cmd test` on Windows), `./mvnw spring-boot:run` with `DB_USERNAME`/`DB_PASSWORD` set
+`./mvnw test` (or `mvnw.cmd test` on Windows; set `TEST_DB_URL`/`TEST_DB_USERNAME`/`TEST_DB_PASSWORD` for a local test database to run the auth integration tests), `./mvnw spring-boot:run` with the database variables and `JWT_SECRET` set
 
 ## Current scope
 
-Issue #1 (shared foundation) is set up. No business module is implemented yet.
+Issue #1 (shared foundation) is set up. Issue #2 Part 1.1 (backend authentication: users table, register/login/me, JWT, CUSTOMER/OWNER roles, owner provisioning) is implemented in `com.apgift.accounts`. Get the signed-in user only through `CurrentUser`.

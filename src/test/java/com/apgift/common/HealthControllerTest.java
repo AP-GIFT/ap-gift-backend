@@ -4,6 +4,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.apgift.accounts.security.JwtConfig;
+import com.apgift.accounts.security.SecurityProperties;
 import com.apgift.common.exception.GlobalExceptionHandler;
 import com.apgift.common.health.HealthController;
 import com.apgift.common.util.BusinessTime;
@@ -22,9 +24,10 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(HealthController.class)
 @ActiveProfiles("test")
-@Import({SecurityConfig.class, JsonSecurityErrorHandler.class, GlobalExceptionHandler.class, TimeConfig.class,
+@Import({SecurityConfig.class, JsonSecurityErrorHandler.class, GlobalExceptionHandler.class, JwtConfig.class,
+        TimeConfig.class,
         BusinessTime.class})
-@EnableConfigurationProperties(AppProperties.class)
+@EnableConfigurationProperties({AppProperties.class, SecurityProperties.class})
 class HealthControllerTest {
 
     @Autowired

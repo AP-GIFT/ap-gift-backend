@@ -2,3 +2,9 @@
 springdoc:
   api-docs:
     enabled: false
+
+# Test-only signing key for web-layer tests. Never use this value anywhere else.
+app:
+  security:
+    jwt:
+      secret: test-only-jwt-secret-not-for-real-use-0123456789

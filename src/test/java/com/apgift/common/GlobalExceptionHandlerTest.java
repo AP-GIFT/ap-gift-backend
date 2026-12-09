@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.apgift.common.exception.BusinessRuleException;
+import com.apgift.accounts.security.JwtConfig;
+import com.apgift.accounts.security.SecurityProperties;
 import com.apgift.common.exception.GlobalExceptionHandler;
 import com.apgift.common.web.JsonSecurityErrorHandler;
 import com.apgift.config.AppProperties;
@@ -33,8 +35,8 @@ import org.springframework.web.bind.annotation.RestController;
 @WebMvcTest(GlobalExceptionHandlerTest.SampleController.class)
 @ActiveProfiles("test")
 @Import({GlobalExceptionHandlerTest.SampleController.class, SecurityConfig.class, JsonSecurityErrorHandler.class,
-        GlobalExceptionHandler.class, TimeConfig.class, JacksonConfig.class})
-@EnableConfigurationProperties(AppProperties.class)
+        GlobalExceptionHandler.class, JwtConfig.class, TimeConfig.class, JacksonConfig.class})
+@EnableConfigurationProperties({AppProperties.class, SecurityProperties.class})
 class GlobalExceptionHandlerTest {
 
     @Autowired

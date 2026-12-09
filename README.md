@@ -69,9 +69,22 @@ $env:DB_URL = "jdbc:postgresql://localhost:5432/ap_gift"
 .\mvnw.cmd test
 ```
 
-## Security status
+## Security status (Issue #2, Part 1.1)
 
-Foundation only: every endpoint except `GET /api/v1/health` (and Swagger in dev) returns `401`. Login, JWT, password hashing and the `CUSTOMER` and `OWNER` roles are added by Issue #2 (Accounts and Security).
+JWT bearer authentication for customers and the owner. Public: `GET /api/v1/health`, `POST /api/v1/auth/register` (always creates a `CUSTOMER`), `POST /api/v1/auth/login`, Swagger in dev. `GET /api/v1/me` needs a token; `/api/v1/admin/**` is `OWNER` only; everything else needs a token.
+
+- Passwords: BCrypt (cost 12). Tokens: HS256, signed with `JWT_SECRET` (required, at least 32 bytes), issuer checked, lifetime `JWT_EXPIRATION` (default `60m`). No refresh token yet; logout means the frontend discards the token.
+- Owner account: created once at start-up from `OWNER_EMAIL`, `OWNER_PASSWORD`, `OWNER_FULL_NAME`, `OWNER_PHONE` while no owner exists. Remove `OWNER_PASSWORD` from `.env` afterwards.
+- Other modules get the signed-in user from `com.apgift.accounts.security.CurrentUser`, never from request data.
+
+Auth integration tests (`AuthIntegrationTest`) need an isolated local database and are skipped otherwise; they refuse any non-localhost URL, so they never touch Neon:
+
+```powershell
+$env:TEST_DB_URL = "jdbc:postgresql://localhost:5432/ap_gift_test"
+$env:TEST_DB_USERNAME = "apgift_test"
+$env:TEST_DB_PASSWORD = "your-local-test-password"
+.\mvnw.cmd test
+```
 
 ## Project structure
 
