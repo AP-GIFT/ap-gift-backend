@@ -1,0 +1,52 @@
+# AGENTS.md: ap-gift-backend
+
+Instructions for AI coding assistants and contributors working in this repository.
+
+## Project
+
+AP Gift and Teddy Bears: one integrated system with a responsive customer shop and a protected owner dashboard, backed by one Spring Boot API and one PostgreSQL database. Single-owner gift shop in Sri Lanka. English only, LKR, Asia/Colombo time. University group project with eight members.
+
+Sister repository: https://github.com/AP-GIFT/ap-gift-frontend
+
+## Stack
+
+Java 21, Spring Boot 4.1, Maven wrapper, Spring Web MVC, Data JPA, Security, Validation, Flyway, PostgreSQL, springdoc-openapi, JUnit 5 and Mockito. No microservices, no Hibernate auto schema updates, no preview dependencies.
+
+## Layout
+
+`com.apgift.{module}` package by feature (entities, DTOs, controllers, services, repositories, mappers, tests inside the module), shared code in `com.apgift.common` and `com.apgift.config`, Flyway migrations in `src/main/resources/db/migration`. Full conventions: [docs/CONVENTIONS.md](docs/CONVENTIONS.md).
+
+## Module ownership (issue numbers are the same in both repositories)
+
+| Member | Module | Folder / package | Issue |
+|---|---|---|---|
+| all | Shared foundation | shared folders | #1 |
+| 1 | Accounts, Security and Platform (also owns shared foundation and settings) | accounts | #2 |
+| 2 | Product Catalog and Owner Overview (not stock quantities) | catalog | #3 |
+| 3 | Cart and Gift Personalization (not final order creation) | personalization | #4 |
+| 4 | Checkout and Order Management (exclusive order lifecycle owner) | orders | #5 |
+| 5 | Custom Quotations and Outsourced Jobs | quotations | #6 |
+| 6 | Inventory, Purchases and Suppliers (exclusive stock owner) | inventory | #7 |
+| 7 | Payments, Expenses and Order Costing (exclusive financial calculations) | finance | #8 |
+| 8 | Delivery, Tracking and Reporting | delivery | #9 |
+
+## Rules
+
+- Work only inside the module you were asked to change. Do not modify another module's tables, entities or screens; call its public service interface (backend) or reuse shared components (frontend).
+- Do not duplicate another module's logic (prices, stock, totals, statuses). Reports read authoritative data.
+- Roles are only `CUSTOMER` and `OWNER`. Authorization is always enforced by the backend.
+- Money is BigDecimal / numeric(12,2) and travels as a JSON string. Unknown prices are null, never zero.
+- Keep order, payment, delivery and design approval statuses separate.
+- Out of scope: payment gateways, courier APIs, GPS, Sinhala translation, mobile apps, microservices, supplier/courier portals, staff/payroll, loyalty, AI recommendations, social media automation.
+- Never commit secrets, `.env` files, real customer data, receipts or bank details. Use `.env.example` for templates.
+- Branch from `dev` as `feature/m{N}-...`, use Conventional Commits, open PRs into `dev`. Do not push, merge or close issues unless asked.
+- Visual reference: Figma file `Z9Ea73eeOAayBbHZPAbCmX` (read-only).
+- Ask before deciding pending business questions: phone verification, password recovery, JWT refresh strategy, media storage, inventory costing method, stock issue stage, delivery areas and charges, refund policy, hosting, data retention.
+
+## Commands
+
+`./mvnw test` (or `mvnw.cmd test` on Windows), `./mvnw spring-boot:run` with `DB_USERNAME`/`DB_PASSWORD` set
+
+## Current scope
+
+Issue #1 (shared foundation) is set up. No business module is implemented yet.

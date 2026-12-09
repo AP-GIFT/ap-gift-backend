@@ -1,0 +1,4 @@
+# Test profile: used by tests that do not need a database.
+springdoc:
+  api-docs:
+    enabled: false
