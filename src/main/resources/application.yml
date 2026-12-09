@@ -54,13 +54,32 @@ app:
   security:
     jwt:
       secret: ${JWT_SECRET:} # required, at least 32 bytes; the app will not start without it
-      expiration: ${JWT_EXPIRATION:60m} # access-token lifetime
+      expiration: ${JWT_EXPIRATION:15m} # access-token lifetime (short; the refresh cookie renews it)
       issuer: ap-gift-backend
+    session: # rotating refresh sessions (HttpOnly cookie)
+      idle-timeout: ${REFRESH_IDLE_TIMEOUT:14d}
+      absolute-timeout: ${REFRESH_ABSOLUTE_TIMEOUT:30d}
+      cookie-secure: ${REFRESH_COOKIE_SECURE:true}
+      cookie-same-site: ${REFRESH_COOKIE_SAMESITE:Lax}
+      cookie-domain: ${REFRESH_COOKIE_DOMAIN:}
     owner: # one-time creation of the single OWNER account; ignored once an owner exists
       email: ${OWNER_EMAIL:}
       password: ${OWNER_PASSWORD:}
       full-name: ${OWNER_FULL_NAME:}
       phone: ${OWNER_PHONE:}
+
+  messaging:
+    sms-provider: ${SMS_PROVIDER:none} # none | dev-log (dev/test only); real SMS gateway pending
+    email-provider: ${EMAIL_PROVIDER:none} # none | dev-log (dev/test only); real email provider pending
+    frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
+  storage:
+    directory: ${APP_STORAGE_DIR:./var/uploads}
+  backup:
+    directory: ${BACKUP_DIR:./var/backups}
+    pg-dump-path: ${BACKUP_PG_DUMP_PATH:pg_dump}
+    pg-restore-path: ${BACKUP_PG_RESTORE_PATH:pg_restore}
+    restore-enabled: ${BACKUP_RESTORE_ENABLED:false}
+    restore-allowed-hosts: ${BACKUP_RESTORE_ALLOWED_HOSTS:localhost,127.0.0.1}
 
 springdoc:
   api-docs:

@@ -45,8 +45,19 @@ Java 21, Spring Boot 4.1, Maven wrapper, Spring Web MVC, Data JPA, Security, Val
 
 ## Commands
 
-`./mvnw test` (or `mvnw.cmd test` on Windows; set `TEST_DB_URL`/`TEST_DB_USERNAME`/`TEST_DB_PASSWORD` for a local test database to run the auth integration tests), `./mvnw spring-boot:run` with the database variables and `JWT_SECRET` set
+`./mvnw test` (or `mvnw.cmd test` on Windows; set `TEST_DB_URL`/`TEST_DB_USERNAME`/`TEST_DB_PASSWORD` for a local, disposable test database to run the integration tests; never point them at Neon), `./mvnw spring-boot:run` with the database variables and `JWT_SECRET` set
 
 ## Current scope
 
-Issue #1 (shared foundation) is set up. Issue #2 Part 1.1 (backend authentication: users table, register/login/me, JWT, CUSTOMER/OWNER roles, owner provisioning) is implemented in `com.apgift.accounts`. Get the signed-in user only through `CurrentUser`.
+Issue #1 (shared foundation) is set up. Issue #2 (Module 1) is implemented in `com.apgift.accounts` plus shared utilities in `com.apgift.common`:
+
+- Get the signed-in user only through `CurrentUser` (`id()`, `isOwner()`, `sessionId()`).
+- Saved addresses for checkout/delivery: `CustomerAddressLookup` (returns a snapshot only when the address belongs to the customer).
+- Uploads: `FileStorageService.store(file, UploadPolicy, userId)` with your own `UploadPolicy`; serve through `GET /api/v1/files/{id}`.
+- Audit: `AuditLogService.record(action, targetType, targetId, details)`; never log secrets or full personal data.
+- Rate limits: `RateLimiter`. Secure random values and hashes: `SecureTokens`.
+- Delivery settings (Module 8) and payment settings (Module 7) are not part of the accounts settings tables.
+
+## Permanent development workflow
+
+Follow the workflow in the parent folder's AGENTS.md ("Permanent development workflow"). In short: inspect before building, keep to your module, work on the module branch synced with `dev`, never force/reset/delete branches, never commit, push, merge, close issues or deploy without the user's approval, run all tests, use only isolated test databases, never expose secrets, and update `DEVELOPMENT_PROGRESS.md` and the integration contracts after every task.

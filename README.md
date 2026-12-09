@@ -66,18 +66,71 @@ Web-layer tests run without a database. `ApGiftApplicationTests` starts the whol
 
 ```powershell
 $env:DB_URL = "jdbc:postgresql://localhost:5432/ap_gift"
+$env:JWT_SECRET = "<a generated value of at least 32 bytes>"   # also read from .env
 .\mvnw.cmd test
 ```
 
-## Security status (Issue #2, Part 1.1)
+## Accounts, security and platform (Issue #2, Module 1)
 
-JWT bearer authentication for customers and the owner. Public: `GET /api/v1/health`, `POST /api/v1/auth/register` (always creates a `CUSTOMER`), `POST /api/v1/auth/login`, Swagger in dev. `GET /api/v1/me` needs a token; `/api/v1/admin/**` is `OWNER` only; everything else needs a token.
+### Required local configuration
 
-- Passwords: BCrypt (cost 12). Tokens: HS256, signed with `JWT_SECRET` (required, at least 32 bytes), issuer checked, lifetime `JWT_EXPIRATION` (default `60m`). No refresh token yet; logout means the frontend discards the token.
-- Owner account: created once at start-up from `OWNER_EMAIL`, `OWNER_PASSWORD`, `OWNER_FULL_NAME`, `OWNER_PHONE` while no owner exists. Remove `OWNER_PASSWORD` from `.env` afterwards.
-- Other modules get the signed-in user from `com.apgift.accounts.security.CurrentUser`, never from request data.
+`JWT_SECRET` is required. Without it (or when it is shorter than 32 bytes) start-up stops with
+`JWT_SECRET must be set and at least 32 bytes long`. Generate a value and add it to `.env`:
 
-Auth integration tests (`AuthIntegrationTest`) need an isolated local database and are skipped otherwise; they refuse any non-localhost URL, so they never touch Neon:
+```powershell
+$b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+# then in .env:  JWT_SECRET=<paste the output on one line>
+```
+
+The `dev` profile (default) writes phone verification codes and password reset links to the
+server log (`[DEV ONLY - NOT SENT]`) because no SMS or email provider is integrated yet. Any
+other profile defaults to `none`, which reports those features as unavailable.
+
+### Token and session strategy
+
+- Access token: HS256 JWT, 15 minutes (`JWT_EXPIRATION`), returned in the JSON body. The frontend keeps it in memory only.
+- Refresh token: 256-bit random value in an `HttpOnly`, `SameSite=Lax`, `Secure` (except the dev profile) cookie `apg_refresh`, path `/api/v1/auth`. Stored server-side only as a SHA-256 hash in `auth_sessions`. Rotated on every refresh; re-use of an old token after 30 s revokes the session. Idle timeout 14 days, absolute 30 days.
+- Every access token carries the session id (`sid`) and is accepted only while that session is active and the account is `ACTIVE`, so logout, revocation, password reset and disabling take effect immediately.
+- Refresh and logout need the `X-Requested-With` header and an allowed `Origin` (CSRF protection); CORS allows credentials for the configured origins only.
+- Rate limits (in memory, per instance): sign-in per IP and per account (5 failures lock for 15 minutes), registration per IP, password recovery per IP and per account, password change failures, refresh per IP, verification code cool-down (60 s), 5 codes per hour, 10 per phone per day.
+
+### Endpoints
+
+| Method and path | Access | Purpose |
+|---|---|---|
+| `POST /api/v1/auth/register` | public | customer registration, signs in |
+| `POST /api/v1/auth/login` | public | `{identifier, password}` (email or mobile); `{email, password}` still accepted |
+| `POST /api/v1/auth/refresh` | refresh cookie | new access token, rotated cookie |
+| `POST /api/v1/auth/logout` | refresh cookie | ends this session, clears the cookie |
+| `GET /api/v1/auth/capabilities` | public | which verification and recovery channels are configured |
+| `POST /api/v1/auth/password/forgot`, `/reset` | public | recovery by emailed one-time link (30 min) |
+| `GET`, `PATCH /api/v1/me` | signed in | own profile; email or phone change needs the current password |
+| `POST /api/v1/me/password` | signed in | change password; other sessions are signed out |
+| `GET /api/v1/me/sessions`, `DELETE /me/sessions/{id}`, `POST /me/sessions/revoke-others` | signed in | session management |
+| `GET`, `POST /api/v1/me/phone-verification`, `POST .../confirm` | signed in | 6-digit code, 10 minutes, 5 attempts |
+| `/api/v1/me/addresses` (CRUD), `POST /me/addresses/{id}/default` | CUSTOMER | saved delivery addresses |
+| `GET /api/v1/business` | public | business profile, published FAQ and policies |
+| `GET`, `PUT /api/v1/admin/settings/business`, `POST`, `DELETE .../business/logo` | OWNER | business profile and logo |
+| `/api/v1/admin/settings/policies` (CRUD) | OWNER | store policies and FAQ |
+| `GET /api/v1/files/{id}` | by file visibility | authorized file download |
+| `GET /api/v1/admin/audit-events` | OWNER | audit log |
+| `GET /api/v1/admin/backups`, `/status`, `POST`, `GET /{ref}/download`, `POST /{ref}/restore` | OWNER | backups |
+
+### Backups
+
+Backups use `pg_dump` (custom format) into `BACKUP_DIR`. Install the PostgreSQL client tools
+(same major version as the server or newer; Neon currently runs PostgreSQL 16/17) and set
+`BACKUP_PG_DUMP_PATH` / `BACKUP_PG_RESTORE_PATH` if they are not on the PATH. A backup reads the
+database and does not change it. Restore is disabled by default; it is only allowed for hosts in
+`BACKUP_RESTORE_ALLOWED_HOSTS` (default localhost), needs the owner password and the typed phrase
+`RESTORE <reference>`, checks the file checksum and schema version, takes a safety backup first,
+and signs everyone out afterwards. Uploaded files are not included in database backups.
+
+### Tests
+
+Integration tests need an isolated local PostgreSQL database and are skipped otherwise; they
+refuse any non-localhost URL, so they never touch Neon. The backup test creates and drops its own
+disposable database, so the test user needs `CREATEDB`, and `pg_dump`/`pg_restore` must be on the PATH.
 
 ```powershell
 $env:TEST_DB_URL = "jdbc:postgresql://localhost:5432/ap_gift_test"

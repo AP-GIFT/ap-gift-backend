@@ -17,7 +17,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,14 +48,7 @@ class AuthIntegrationTest {
 
     @DynamicPropertySource
     static void isolatedDatabase(DynamicPropertyRegistry registry) {
-        String url = System.getenv("TEST_DB_URL");
-        registry.add("spring.datasource.url", () -> url);
-        registry.add("spring.flyway.url", () -> url);
-        registry.add("spring.datasource.username", () -> System.getenv("TEST_DB_USERNAME"));
-        registry.add("spring.datasource.password", () -> System.getenv("TEST_DB_PASSWORD"));
-        registry.add("app.security.jwt.secret", () -> UUID.randomUUID() + "-" + UUID.randomUUID());
-        registry.add("app.security.owner.email", () -> "");
-        registry.add("app.security.owner.password", () -> "");
+        IsolatedDatabase.register(registry, System.getenv("TEST_DB_URL"));
     }
 
     @Autowired
@@ -102,7 +94,7 @@ class AuthIntegrationTest {
                 .andExpect(header().string("Location", "/api/v1/me"))
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
-                .andExpect(jsonPath("$.expiresIn").value(3600))
+                .andExpect(jsonPath("$.expiresIn").value(900))
                 .andExpect(jsonPath("$.user.email").value("nimal@test.apgift.local"))
                 .andExpect(jsonPath("$.user.phone").value("+94771234567"))
                 .andExpect(jsonPath("$.user.role").value("CUSTOMER"))

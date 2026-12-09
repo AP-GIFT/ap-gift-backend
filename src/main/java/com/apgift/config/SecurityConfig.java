@@ -19,7 +19,9 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
  * Stateless JSON API secured with JWT bearer tokens (Issue #2). Public: health check,
- * register and login (and API docs in the dev profile). {@code /api/v1/admin/**} is
+ * register, login, refresh, logout, password recovery, auth capabilities, public business
+ * information and file downloads (which check file visibility themselves), plus API docs in
+ * the dev profile. {@code /api/v1/admin/**} is
  * OWNER only; everything else needs a valid token. Do not open more endpoints here
  * without a matching authorization rule. Method security ({@code @PreAuthorize}) is on.
  */
@@ -35,7 +37,10 @@ public class SecurityConfig {
             @Value("${springdoc.api-docs.enabled:false}") boolean apiDocsEnabled) throws Exception {
 
         http
-                .csrf(AbstractHttpConfigurer::disable) // stateless token API, no browser session cookies
+                // Bearer-token API: CSRF tokens are not needed because browsers never attach the token
+                // automatically. The only cookie (refresh token) is limited to /api/v1/auth, SameSite,
+                // HttpOnly, and its endpoints require the X-Requested-With header (see RefreshCookies).
+                .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> { })
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
@@ -50,8 +55,11 @@ public class SecurityConfig {
                         .accessDeniedHandler(securityErrorHandler))
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers(HttpMethod.GET, ApiPaths.V1 + "/health").permitAll();
-                    auth.requestMatchers(HttpMethod.POST, ApiPaths.V1 + "/auth/register", ApiPaths.V1 + "/auth/login")
-                            .permitAll();
+                    auth.requestMatchers(HttpMethod.POST, ApiPaths.V1 + "/auth/register", ApiPaths.V1 + "/auth/login",
+                            ApiPaths.V1 + "/auth/refresh", ApiPaths.V1 + "/auth/logout",
+                            ApiPaths.V1 + "/auth/password/forgot", ApiPaths.V1 + "/auth/password/reset").permitAll();
+                    auth.requestMatchers(HttpMethod.GET, ApiPaths.V1 + "/auth/capabilities", ApiPaths.V1 + "/business",
+                            ApiPaths.V1 + "/files/*").permitAll();
                     auth.requestMatchers("/error").permitAll();
                     if (apiDocsEnabled) {
                         auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
@@ -68,8 +76,10 @@ public class SecurityConfig {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(properties.cors().allowedOrigins());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Idempotency-Key"));
-        config.setExposedHeaders(List.of("Location"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Idempotency-Key",
+                "X-Requested-With"));
+        config.setExposedHeaders(List.of("Location", "Retry-After", "Content-Disposition"));
+        config.setAllowCredentials(true); // refresh cookie; origins are an explicit list, never "*"
         config.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

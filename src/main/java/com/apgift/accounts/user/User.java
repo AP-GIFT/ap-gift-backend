@@ -55,6 +55,30 @@ public class User extends AuditableEntity {
         this.role = role;
     }
 
+    public void changeFullName(String fullName) {
+        this.fullName = fullName;
+    }
+
+    public void changeEmail(String normalizedEmail) {
+        this.email = normalizedEmail;
+    }
+
+    /** A new phone number must be verified again. */
+    public void changePhone(String normalizedPhone) {
+        if (!normalizedPhone.equals(this.phone)) {
+            this.phone = normalizedPhone;
+            this.phoneVerified = false;
+        }
+    }
+
+    public void changePasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    public void markPhoneVerified() {
+        this.phoneVerified = true;
+    }
+
     public boolean isActive() {
         return status == AccountStatus.ACTIVE;
     }

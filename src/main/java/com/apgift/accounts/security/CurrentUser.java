@@ -28,6 +28,20 @@ public class CurrentUser {
         throw new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Authentication is required.");
     }
 
+    /** The refresh session behind the current access token, or null. */
+    public java.util.UUID sessionId() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth instanceof JwtAuthenticationToken jwtAuth) {
+            String sid = jwtAuth.getToken().getClaimAsString(JwtService.SESSION_CLAIM);
+            try {
+                return sid == null ? null : java.util.UUID.fromString(sid);
+            } catch (IllegalArgumentException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
     public boolean isOwner() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         return auth != null && auth.getAuthorities().stream()

@@ -3,11 +3,15 @@ package com.apgift.accounts.security;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
@@ -38,13 +42,17 @@ public class JwtConfig {
         return new NimbusJwtEncoder(new ImmutableSecret<>(jwtSigningKey));
     }
 
-    /** Verifies signature (HS256 only), expiry/not-before (60 s clock skew) and issuer. */
+    /** Verifies signature (HS256 only), expiry/not-before (60 s clock skew), issuer and the active session. */
     @Bean
-    JwtDecoder jwtDecoder(SecretKey jwtSigningKey, SecurityProperties properties) {
+    JwtDecoder jwtDecoder(SecretKey jwtSigningKey, SecurityProperties properties,
+            ObjectProvider<AccessTokenSessionValidator> sessionValidator) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSigningKey)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(properties.jwt().issuer()));
+        OAuth2TokenValidator<Jwt> standard = JwtValidators.createDefaultWithIssuer(properties.jwt().issuer());
+        AccessTokenSessionValidator session = sessionValidator.getIfAvailable();
+        // The session check is only absent in web-slice tests that load no database layer.
+        decoder.setJwtValidator(session == null ? standard : new DelegatingOAuth2TokenValidator<>(standard, session));
         return decoder;
     }
 
