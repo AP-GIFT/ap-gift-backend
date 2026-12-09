@@ -25,7 +25,7 @@ public record SecurityProperties(Jwt jwt, Owner owner) {
 
     /**
      * @param secret     HMAC key (JWT_SECRET), at least 32 bytes; the app refuses to start without it
-     * @param expiration access-token lifetime (JWT_EXPIRATION), default 60 minutes
+     * @param expiration access-token lifetime (JWT_EXPIRATION), default 15 minutes
      * @param issuer     "iss" claim written and required on every token
      */
     public record Jwt(String secret, Duration expiration, String issuer) {
@@ -34,7 +34,7 @@ public record SecurityProperties(Jwt jwt, Owner owner) {
 
         public Jwt {
             if (expiration == null) {
-                expiration = Duration.ofMinutes(60);
+                expiration = Duration.ofMinutes(15);
             }
             if (issuer == null || issuer.isBlank()) {
                 issuer = "ap-gift-backend";

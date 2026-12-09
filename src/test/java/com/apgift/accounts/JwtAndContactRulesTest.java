@@ -42,7 +42,10 @@ class JwtAndContactRulesTest {
 
     private JwtDecoder decoder(SecurityProperties props) {
         SecretKey key = ReflectionTestUtils.invokeMethod(config, "jwtSigningKey", props);
-        return ReflectionTestUtils.invokeMethod(config, "jwtDecoder", key, props);
+        // Without a database the session check is absent; integration tests cover it.
+        var noSessionCheck = new org.springframework.beans.factory.support.StaticListableBeanFactory()
+                .getBeanProvider(com.apgift.accounts.security.AccessTokenSessionValidator.class);
+        return ReflectionTestUtils.invokeMethod(config, "jwtDecoder", key, props, noSessionCheck);
     }
 
     private static User customer() {

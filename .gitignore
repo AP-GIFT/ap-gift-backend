@@ -40,5 +40,8 @@ target/
 .settings/
 .DS_Store
 Thumbs.db
-# Uploaded files written locally during development
+# Uploaded files and database backups written locally (never commit)
 uploads/
+var/
+*.dump
+*.dump.part

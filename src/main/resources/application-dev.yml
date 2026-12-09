@@ -5,6 +5,17 @@ spring:
   jpa:
     show-sql: false
 
+app:
+  security:
+    session:
+      # Local http://localhost development. Browsers accept Secure cookies on localhost, but
+      # this keeps plain-http tools working. Never set false in production.
+      cookie-secure: ${REFRESH_COOKIE_SECURE:false}
+  messaging:
+    # Development adapters: codes and reset links are written to the server log, not sent.
+    sms-provider: ${SMS_PROVIDER:dev-log}
+    email-provider: ${EMAIL_PROVIDER:dev-log}
+
 springdoc:
   api-docs:
     enabled: true
