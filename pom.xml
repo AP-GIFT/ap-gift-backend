@@ -41,6 +41,11 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
+        <!-- JWT access tokens (Spring Security resource server, HS256 via Nimbus) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+        </dependency>
         <!-- Database migrations -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

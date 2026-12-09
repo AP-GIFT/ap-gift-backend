@@ -51,6 +51,16 @@ app:
   business-time-zone: Asia/Colombo
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  security:
+    jwt:
+      secret: ${JWT_SECRET:} # required, at least 32 bytes; the app will not start without it
+      expiration: ${JWT_EXPIRATION:60m} # access-token lifetime
+      issuer: ap-gift-backend
+    owner: # one-time creation of the single OWNER account; ignored once an owner exists
+      email: ${OWNER_EMAIL:}
+      password: ${OWNER_PASSWORD:}
+      full-name: ${OWNER_FULL_NAME:}
+      phone: ${OWNER_PHONE:}
 
 springdoc:
   api-docs:

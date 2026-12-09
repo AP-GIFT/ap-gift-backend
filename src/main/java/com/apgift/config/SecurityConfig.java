@@ -7,31 +7,31 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
- * Foundation security: a stateless JSON API where everything is denied except the
- * public health check (and API docs in the dev profile).
- *
- * <p>Issue #2 (Accounts and Security) adds JWT authentication, password hashing,
- * the CUSTOMER and OWNER roles, and the public auth endpoints. Do not open more
- * endpoints here without a matching authorization rule.
+ * Stateless JSON API secured with JWT bearer tokens (Issue #2). Public: health check,
+ * register and login (and API docs in the dev profile). {@code /api/v1/admin/**} is
+ * OWNER only; everything else needs a valid token. Do not open more endpoints here
+ * without a matching authorization rule. Method security ({@code @PreAuthorize}) is on.
  */
 @Configuration
+@EnableMethodSecurity
 public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             JsonSecurityErrorHandler securityErrorHandler,
+            JwtAuthenticationConverter jwtAuthenticationConverter,
             @Value("${springdoc.api-docs.enabled:false}") boolean apiDocsEnabled) throws Exception {
 
         http
@@ -41,15 +41,22 @@ public class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .oauth2ResourceServer(oauth -> oauth
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
+                        .authenticationEntryPoint(securityErrorHandler)
+                        .accessDeniedHandler(securityErrorHandler))
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(securityErrorHandler)
                         .accessDeniedHandler(securityErrorHandler))
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers(HttpMethod.GET, ApiPaths.V1 + "/health").permitAll();
+                    auth.requestMatchers(HttpMethod.POST, ApiPaths.V1 + "/auth/register", ApiPaths.V1 + "/auth/login")
+                            .permitAll();
                     auth.requestMatchers("/error").permitAll();
                     if (apiDocsEnabled) {
                         auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
                     }
+                    auth.requestMatchers(ApiPaths.ADMIN + "/**").hasRole("OWNER");
                     auth.anyRequest().authenticated();
                 });
 
@@ -68,14 +75,5 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration(ApiPaths.V1 + "/**", config);
         return source;
-    }
-
-    /**
-     * Placeholder with no users, so Spring Boot does not create a default user with a
-     * generated password. Replaced by the real account store in Issue #2.
-     */
-    @Bean
-    UserDetailsService userDetailsService() {
-        return new InMemoryUserDetailsManager();
     }
 }
