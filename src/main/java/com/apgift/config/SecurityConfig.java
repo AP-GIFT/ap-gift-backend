@@ -69,6 +69,9 @@ public class SecurityConfig {
                     // checkout drafts and inquiry submission need a customer login).
                     auth.requestMatchers(ApiPaths.V1 + "/cart", ApiPaths.V1 + "/cart/**",
                             ApiPaths.V1 + "/bulk-inquiries", ApiPaths.V1 + "/bulk-inquiries/**").permitAll();
+                    // Module 8: public delivery calendar and approved delivery areas (read-only)
+                    auth.requestMatchers(HttpMethod.GET, ApiPaths.V1 + "/delivery/availability",
+                            ApiPaths.V1 + "/delivery/areas").permitAll();
                     auth.requestMatchers("/error").permitAll();
                     if (apiDocsEnabled) {
                         auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();

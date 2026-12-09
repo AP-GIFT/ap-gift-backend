@@ -71,6 +71,12 @@ Issue #7 (Module 6) is implemented in `com.apgift.inventory`:
 - Availability and summaries: `inventory.api.InventoryQueryService`. Acquisition costs for Module 7: `inventory.api.InventoryCostService` (moving weighted average). Module 4 calls `issue` when an order is dispatched or collected and `release` when it is cancelled before that.
 - Module 7 shows supplier payment status in the purchase screens by implementing `inventory.integration.SupplierPaymentInfoProvider`; inventory never records payments.
 
+Issue #9 Part A (Module 8 delivery eligibility and scheduling) is implemented in `com.apgift.delivery`:
+
+- Validate delivery areas and dates only through `delivery.api.DeliveryValidationService`: `validateRequestedDate` (customer choice, full rules) and `validateConfirmedDate` (owner confirmation, no customer lead time). Call it again when saving; the frontend calendar is only guidance.
+- Calendar helpers for other modules: `isDeliveryDay`, `earliestDeliveryDate`. Delivery charges come only from owner-configured areas (`DeliveryQuote.deliveryCharge`); never invent one.
+- Part B (delivery records, couriers, tracking, reports, CSV exports) is not built yet.
+
 ## Permanent development workflow
 
 Follow the workflow in the parent folder's AGENTS.md ("Permanent development workflow"). In short: inspect before building, keep to your module, work on the module branch synced with `dev`, never force/reset/delete branches, never commit, push, merge, close issues or deploy without the user's approval, run all tests, use only isolated test databases, never expose secrets, and update `DEVELOPMENT_PROGRESS.md` and the integration contracts after every task.

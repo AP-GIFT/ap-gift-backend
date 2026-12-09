@@ -51,6 +51,8 @@ app:
   business-time-zone: Asia/Colombo
   inventory:
     default-low-stock-threshold: ${INVENTORY_DEFAULT_LOW_STOCK_THRESHOLD:3} # used when a variant first gets a stock record
+  delivery: # Module 8: delivery settings live in the database; this only toggles labelled example data
+    dev-fixtures: ${DELIVERY_DEV_FIXTURES:false} # never true in production
   personalization: # Module 3: carts, gift boxes, special requests, bulk inquiries, design approval
     guest-cart-ttl: ${GUEST_CART_TTL:30d} # idle time after which a guest cart cookie is no longer honoured
     cookie-secure: ${CART_COOKIE_SECURE:${REFRESH_COOKIE_SECURE:true}}
