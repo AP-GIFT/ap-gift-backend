@@ -58,6 +58,12 @@ Issue #1 (shared foundation) is set up. Issue #2 (Module 1) is implemented in `c
 - Rate limits: `RateLimiter`. Secure random values and hashes: `SecureTokens`.
 - Delivery settings (Module 8) and payment settings (Module 7) are not part of the accounts settings tables.
 
+Issue #3 (Module 2) is implemented in `com.apgift.catalog`:
+
+- Products, variants and prices for other modules: `CatalogLookupService` (`requireSellableVariant`, `findVariant(s)`, `findProduct`). Copy prices into your own snapshots; never read catalog tables.
+- Module 6 provides stock by implementing `catalog.integration.StockAvailabilityProvider` (one bean).
+- Modules 3 to 8 feed the owner dashboard by implementing their interface in `catalog.dashboard.DashboardSources`.
+
 ## Permanent development workflow
 
 Follow the workflow in the parent folder's AGENTS.md ("Permanent development workflow"). In short: inspect before building, keep to your module, work on the module branch synced with `dev`, never force/reset/delete branches, never commit, push, merge, close issues or deploy without the user's approval, run all tests, use only isolated test databases, never expose secrets, and update `DEVELOPMENT_PROGRESS.md` and the integration contracts after every task.

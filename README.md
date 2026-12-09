@@ -139,6 +139,27 @@ $env:TEST_DB_PASSWORD = "your-local-test-password"
 .\mvnw.cmd test
 ```
 
+## Product catalog and owner dashboard (Issue #3, Module 2)
+
+Package `com.apgift.catalog`, migration `V202612100900__catalog_create_catalog_tables.sql` (categories with the
+shop's 10 default categories, products, product_occasions, product_variants, product_images, customization_field_defs).
+
+- Public (no sign-in): `GET /api/v1/products` (search `q`, `category` slug, `minPrice`, `maxPrice`, repeated
+  `sizes`/`colors`, `occasion`, `pricingMode`, `personalisable`, `giftBoxEligible`, `featured`, `sort` =
+  featured|newest|price_asc|price_desc|name, `page`, `size` max 48), `GET /api/v1/products/{id or slug}`,
+  `GET /api/v1/products/facets?category=`, `GET /api/v1/categories`. Only ACTIVE products in active categories.
+- Owner: `GET/POST /api/v1/admin/products`, `GET /api/v1/admin/products/summary`, `GET/PATCH /api/v1/admin/products/{id}`
+  (full update with `version`), `PATCH /api/v1/admin/products/{id}/status` (ACTIVE, INACTIVE, ARCHIVED),
+  `POST /api/v1/admin/products/{id}/images`, `DELETE /api/v1/admin/products/{id}/images/{imageId}`,
+  `PUT /api/v1/admin/products/{id}/images/order`, `GET/POST /api/v1/admin/categories`,
+  `PATCH /api/v1/admin/categories/{id}`, `POST/DELETE /api/v1/admin/categories/{id}/image`,
+  `GET /api/v1/admin/dashboard?from=YYYY-MM-DD&to=YYYY-MM-DD`.
+- Products and variants are never deleted (archive / deactivate), so orders keep valid references.
+- Quotation-required products have no prices (enforced by validation and a database check).
+- No stock or cost columns: availability comes from Module 6 through `StockAvailabilityProvider`; until then it is
+  `UNKNOWN`. Dashboard blocks from Modules 3 to 8 are `UNAVAILABLE` until they implement `DashboardSources`.
+- Other modules use `com.apgift.catalog.api.CatalogLookupService` (variant snapshots with current prices).
+
 ## Project structure
 
 ```text
