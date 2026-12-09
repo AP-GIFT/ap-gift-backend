@@ -24,27 +24,25 @@ CREATE DATABASE ap_gift OWNER apgift_dev;
 
 Flyway creates the tables automatically when the application starts.
 
-## 2. Environment variables
+## 2. Configure the database (`.env` file)
 
-The application reads its database settings from environment variables. **Spring Boot does not read `.env` files on its own**; `.env.example` is only a template listing the variables.
-
-| Variable | Example | Required |
-|---|---|---|
-| `DB_URL` | `jdbc:postgresql://localhost:5432/ap_gift` | No in dev (this is the default) |
-| `DB_USERNAME` | `apgift_dev` | Yes |
-| `DB_PASSWORD` | your local password | Yes |
-| `SERVER_PORT` | `8080` | No |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | No |
-| `SPRING_PROFILES_ACTIVE` | `dev` | No (dev is the default) |
-
-Set them for the current PowerShell window:
+Copy `.env.example` to `.env` in the project root and fill in your values. `.env` is git-ignored, and the backend reads it automatically at start-up (`spring.config.import` in `application.yml`). Real environment variables, if set, take priority.
 
 ```powershell
-$env:DB_USERNAME = "apgift_dev"
-$env:DB_PASSWORD = "your-local-password"
+Copy-Item .env.example .env
+notepad .env
 ```
 
-Or in IntelliJ IDEA: Run > Edit Configurations > `ApGiftApplication` > Environment variables.
+| Variable | Purpose |
+|---|---|
+| `DB_URL` | JDBC URL the app uses. For Neon, the **pooled** host (contains `-pooler`) with `?sslmode=require` |
+| `DB_DIRECT_URL` | Optional. JDBC URL for Flyway migrations. For Neon, the **direct** host (no `-pooler`) |
+| `DB_USERNAME` / `DB_PASSWORD` | Database user and password |
+| `SERVER_PORT`, `CORS_ALLOWED_ORIGINS`, `DB_POOL_SIZE` | Optional, defaults 8080, `http://localhost:5173`, 5 |
+
+Neon shows strings like `postgresql://USER:PASSWORD@HOST/DB?sslmode=require`. For JDBC write `jdbc:postgresql://HOST/DB?sslmode=require` and put the user and password in their own variables.
+
+For a local PostgreSQL instead, see Option B in `.env.example` (create the database first with `CREATE DATABASE ap_gift;`).
 
 ## 3. Run (Windows PowerShell)
 
