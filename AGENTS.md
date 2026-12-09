@@ -64,6 +64,13 @@ Issue #3 (Module 2) is implemented in `com.apgift.catalog`:
 - Module 6 provides stock by implementing `catalog.integration.StockAvailabilityProvider` (one bean).
 - Modules 3 to 8 feed the owner dashboard by implementing their interface in `catalog.dashboard.DashboardSources`.
 
+Issue #7 (Module 6) is implemented in `com.apgift.inventory`:
+
+- Stock quantities change only through `inventory.stock.StockLedger` (row locks, one stock movement per change, database checks on hand >= reserved >= 0).
+- Module 4 reserves, releases and issues stock with `inventory.api.InventoryReservationService` inside its own transaction (only for confirmed orders; idempotent per reference; issue happens exactly once).
+- Availability and summaries: `inventory.api.InventoryQueryService`. Acquisition costs for Module 7: `inventory.api.InventoryCostService` (moving weighted average). Module 4 calls `issue` when an order is dispatched or collected and `release` when it is cancelled before that.
+- Module 7 shows supplier payment status in the purchase screens by implementing `inventory.integration.SupplierPaymentInfoProvider`; inventory never records payments.
+
 ## Permanent development workflow
 
 Follow the workflow in the parent folder's AGENTS.md ("Permanent development workflow"). In short: inspect before building, keep to your module, work on the module branch synced with `dev`, never force/reset/delete branches, never commit, push, merge, close issues or deploy without the user's approval, run all tests, use only isolated test databases, never expose secrets, and update `DEVELOPMENT_PROGRESS.md` and the integration contracts after every task.

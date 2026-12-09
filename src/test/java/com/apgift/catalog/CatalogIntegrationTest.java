@@ -125,7 +125,8 @@ class CatalogIntegrationTest {
                 .andExpect(jsonPath("$.variants[1].price").value("4400.00"))
                 .andExpect(jsonPath("$.sizes", hasSize(2)))
                 .andExpect(jsonPath("$.colors", hasSize(2)))
-                .andExpect(jsonPath("$.availability").value("UNKNOWN"))
+                // Module 6 is connected: a stocked product that never received stock is out of stock.
+                .andExpect(jsonPath("$.availability").value("OUT_OF_STOCK"))
                 .andExpect(jsonPath("$.variants[0].stock").doesNotExist())
                 .andExpect(jsonPath("$.variants[0].quantity").doesNotExist())
                 .andExpect(jsonPath("$.status").doesNotExist())
@@ -314,14 +315,14 @@ class CatalogIntegrationTest {
                 .andExpect(jsonPath("$.from").value("2026-12-01"))
                 .andExpect(jsonPath("$.catalog.status").value("AVAILABLE"))
                 .andExpect(jsonPath("$.catalog.data.activeProducts").isNumber())
-                .andExpect(jsonPath("$.catalog.data.stockDataAvailable").value(false))
-                .andExpect(jsonPath("$.catalog.data.outOfStockProducts").value(nullValue()))
+                .andExpect(jsonPath("$.catalog.data.stockDataAvailable").value(true))
+                .andExpect(jsonPath("$.catalog.data.outOfStockProducts").isNumber())
                 .andExpect(jsonPath("$.orders.status").value("UNAVAILABLE"))
                 .andExpect(jsonPath("$.orders.sourceModule").value("M4_ORDERS"))
                 .andExpect(jsonPath("$.orders.data").value(nullValue()))
                 .andExpect(jsonPath("$.finance.status").value("UNAVAILABLE"))
                 .andExpect(jsonPath("$.deliveries.status").value("UNAVAILABLE"))
-                .andExpect(jsonPath("$.inventory.status").value("UNAVAILABLE"))
+                .andExpect(jsonPath("$.inventory.status").value("AVAILABLE"))
                 .andExpect(jsonPath("$.quotations.status").value("UNAVAILABLE"))
                 .andExpect(jsonPath("$.designApprovals.status").value("UNAVAILABLE"));
         mockMvc.perform(bearer(get("/api/v1/admin/dashboard").param("from", "2026-12-06").param("to", "2026-12-01"),

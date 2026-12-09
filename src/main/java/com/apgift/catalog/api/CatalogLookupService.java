@@ -28,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>Member 4 (orders): {@link #requireSellableVariant} at checkout; copy {@code unitPrice} into the order
  *       snapshot. Later price changes never alter historical orders.</li>
  *   <li>Member 5 (quotations): {@link #findVariant} for QUOTATION_REQUIRED items (unitPrice is always null).</li>
- *   <li>Member 6 (inventory): {@link #findVariants} to label stock items; stock itself stays in Module 6.</li>
+ *   <li>Member 6 (inventory): {@link #findVariants} and {@link #findStockTrackableVariants} to label stock items; stock itself stays in Module 6.</li>
  * </ul>
  */
 @Service
@@ -74,6 +74,15 @@ public class CatalogLookupService {
     public List<VariantSnapshot> findVariants(Collection<Long> variantIds) {
         return variantIds.isEmpty() ? List.of()
                 : variants.findByIdIn(variantIds).stream().map(CatalogLookupService::snapshot).toList();
+    }
+
+    /**
+     * Variants of STOCKED products that are not archived (for Module 6 inventory lists). Read-only; stock itself
+     * stays in Module 6.
+     */
+    @Transactional(readOnly = true)
+    public List<VariantSnapshot> findStockTrackableVariants() {
+        return variants.findStockTrackableVariants().stream().map(CatalogLookupService::snapshot).toList();
     }
 
     /** The variant if it can be bought now; otherwise 422 PRODUCT_NOT_AVAILABLE. */

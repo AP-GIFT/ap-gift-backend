@@ -14,6 +14,13 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
     @EntityGraph(attributePaths = {"product", "product.category"})
     List<ProductVariant> findByIdIn(Collection<Long> ids);
 
+    /** Variants whose stock Module 6 tracks: STOCKED products that are not archived (inactive variants included). */
+    @EntityGraph(attributePaths = {"product", "product.category"})
+    @Query("select v from ProductVariant v join v.product p where"
+            + " p.fulfilmentType = com.apgift.catalog.product.FulfilmentType.STOCKED"
+            + " and p.status <> com.apgift.catalog.product.ProductStatus.ARCHIVED order by p.name, v.displayOrder, v.id")
+    List<ProductVariant> findStockTrackableVariants();
+
     String PUBLIC_VARIANTS = " from ProductVariant v join v.product p join p.category c where v.active = true"
             + " and p.status = com.apgift.catalog.product.ProductStatus.ACTIVE and c.active = true"
             + " and (:categorySlug is null or c.slug = :categorySlug)";
