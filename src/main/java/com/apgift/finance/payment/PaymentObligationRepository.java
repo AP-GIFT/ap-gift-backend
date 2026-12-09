@@ -12,6 +12,10 @@ public interface PaymentObligationRepository extends JpaRepository<PaymentObliga
 
     Optional<PaymentObligation> findByOrderId(Long orderId);
 
+    /** Order ids with the given stored (listing) status, for Module 4 owner order filters. */
+    @Query("select o.orderId from PaymentObligation o where o.status = :status")
+    List<Long> findOrderIdsByStatus(com.apgift.finance.api.PaymentStatus status);
+
     Optional<PaymentObligation> findByIdempotencyKey(String idempotencyKey);
 
     List<PaymentObligation> findByOrderIdIn(Collection<Long> orderIds);

@@ -29,6 +29,9 @@ public class StockLedger {
     private final Clock clock;
     private final int defaultThreshold;
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
     public StockLedger(InventoryBalanceRepository balances, StockMovementRepository movements,
             InventoryReservationRepository reservations, AuditorAware<String> auditor, Clock clock,
             @Value("${app.inventory.default-low-stock-threshold:3}") int defaultThreshold) {
@@ -38,6 +41,21 @@ public class StockLedger {
         this.auditor = auditor;
         this.clock = clock;
         this.defaultThreshold = defaultThreshold;
+    }
+
+    /**
+     * Row locks in variant id order (no deadlocks between concurrent callers). Each row is refreshed with the lock,
+     * so a balance read earlier in the same transaction (for example by the checkout availability check) never stays
+     * stale in the persistence context.
+     */
+    private java.util.List<InventoryBalance> lockRows(Collection<Long> variantIds) {
+        java.util.List<InventoryBalance> rows = new java.util.ArrayList<>();
+        for (Long id : balances.idsByVariantIds(variantIds)) {
+            InventoryBalance b = entityManager.find(InventoryBalance.class, id);
+            entityManager.refresh(b, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+            rows.add(b);
+        }
+        return rows;
     }
 
     public int defaultThreshold() {
@@ -53,7 +71,7 @@ public class StockLedger {
         variantProducts.forEach((variantId, productId) ->
                 balances.insertIfMissing(variantId, productId, defaultThreshold, actor));
         Map<Long, InventoryBalance> locked = new LinkedHashMap<>();
-        for (InventoryBalance b : balances.lockByVariantIds(variantProducts.keySet())) {
+        for (InventoryBalance b : lockRows(variantProducts.keySet())) {
             Long productId = variantProducts.get(b.getVariantId());
             if (productId != null && !productId.equals(b.getProductId())) {
                 b.setProductId(productId);
@@ -66,7 +84,7 @@ public class StockLedger {
     /** Locks existing balances only (no creation). */
     public Map<Long, InventoryBalance> lockExisting(Collection<Long> variantIds) {
         Map<Long, InventoryBalance> locked = new LinkedHashMap<>();
-        balances.lockByVariantIds(variantIds).forEach(b -> locked.put(b.getVariantId(), b));
+        lockRows(variantIds).forEach(b -> locked.put(b.getVariantId(), b));
         return locked;
     }
 

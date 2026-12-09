@@ -16,6 +16,9 @@ public interface InventoryBalanceRepository extends JpaRepository<InventoryBalan
 
     List<InventoryBalance> findByVariantIdIn(Collection<Long> variantIds);
 
+    @Query("select b.id from InventoryBalance b where b.variantId in :ids order by b.variantId")
+    List<Long> idsByVariantIds(@Param("ids") Collection<Long> variantIds);
+
     /** Row locks in variant id order, so concurrent callers never deadlock on each other. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from InventoryBalance b where b.variantId in :ids order by b.variantId")
