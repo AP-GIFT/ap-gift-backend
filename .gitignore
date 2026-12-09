@@ -22,3 +22,23 @@
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
+
+# --- AP Gift additions ---
+# Maven build output
+target/
+!.mvn/wrapper/maven-wrapper.properties
+# Local environment and secrets (keep .env.example)
+.env
+.env.*
+!.env.example
+# IDEs and OS files
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.DS_Store
+Thumbs.db
+# Uploaded files written locally during development
+uploads/
