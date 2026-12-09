@@ -105,6 +105,15 @@ public class PaymentObligationService {
         return obligations.findByOrderId(orderId).map(this::summarize).orElseGet(() -> notDue(orderReference));
     }
 
+    /**
+     * Order ids whose payment status is {@code status} (Module 4 owner order filter). NOT_DUE orders have no obligation
+     * and are not returned; Module 4 filters those by its own unconfirmed state.
+     */
+    @Transactional(readOnly = true)
+    public java.util.Set<Long> orderIdsWithStatus(PaymentStatus status) {
+        return new java.util.HashSet<>(obligations.findOrderIdsByStatus(status));
+    }
+
     /** Batch version for order lists (dashboard, My Orders). Orders without an obligation are absent from the map. */
     @Transactional(readOnly = true)
     public Map<Long, PaymentSummary> summariesForOrders(Collection<Long> orderIds) {
