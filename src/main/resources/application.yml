@@ -49,6 +49,8 @@ server:
 
 app:
   business-time-zone: Asia/Colombo
+  inventory:
+    default-low-stock-threshold: ${INVENTORY_DEFAULT_LOW_STOCK_THRESHOLD:3} # used when a variant first gets a stock record
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   security:
