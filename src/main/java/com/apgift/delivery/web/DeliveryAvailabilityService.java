@@ -83,7 +83,8 @@ public class DeliveryAvailabilityService {
         boolean holidaysConfigured = blockedDates.existsByTypeAndDateBetween(BlockedDateType.PUBLIC_HOLIDAY, today,
                 calendar.lastBookableDate());
         CalendarRules rules = new CalendarRules(current.getMinLeadWorkingDays(), current.isSaturdayDeliveries(),
-                true, true, current.getBookingHorizonDays(), calendar.lastBookableDate());
+                calendar.sundayDeliveries(), calendar.publicHolidayDeliveries(), !calendar.sundayDeliveries(),
+                !calendar.publicHolidayDeliveries(), current.getBookingHorizonDays(), calendar.lastBookableDate());
         return new AvailabilityResponse(businessTime.zone().getId(), today, start, end, rules, workingDays,
                 calendar.earliestDate(workingDays), requirements.notes(), requirements.nearbyOnly(), destination,
                 holidaysConfigured, days);

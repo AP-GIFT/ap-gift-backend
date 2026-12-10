@@ -146,15 +146,17 @@ public class DeliveryService {
             throw new BusinessRuleException("ALREADY_WITH_COURIER",
                     "The parcel has already been handed to a courier; the delivery date can no longer be changed.");
         }
-        var quote = validation.validateConfirmedDate(new DeliveryCheck(o.deliveryAreaId(), null, null,
-                r.confirmedDate(), variantIds(o), List.of(), 0));
+        // keeping the order's already-confirmed date: later Saturday/Sunday/holiday setting changes do not block it
+        LocalDate alreadyConfirmed = d.getConfirmedDate() != null ? d.getConfirmedDate() : o.confirmedDeliveryDate();
+        LocalDate date = validation.validateConfirmedDate(new DeliveryCheck(o.deliveryAreaId(), null, null,
+                r.confirmedDate(), variantIds(o), List.of(), 0), alreadyConfirmed).date();
         Instant now = time.now();
         DeliveryStatus from = d.getStatus();
-        d.schedule(quote.date());
+        d.schedule(date);
         if (from == DeliveryStatus.PENDING || from == DeliveryStatus.DELAYED) {
             d.moveTo(DeliveryStatus.SCHEDULED, now);
         }
-        String message = blank(r.customerMessage()) ? "Delivery scheduled for " + quote.date() + "."
+        String message = blank(r.customerMessage()) ? "Delivery scheduled for " + date + "."
                 : r.customerMessage().trim();
         d.latestUpdate(message, trim(r.internalNote()));
         deliveries.saveAndFlush(d);

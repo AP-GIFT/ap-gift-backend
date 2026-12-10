@@ -3,9 +3,9 @@
  *
  * <p>Owns: delivery settings and eligibility, courier records, delivery status, secure tracking, reports, CSV exports.
  *
- * <p>Part A (implemented): delivery settings, delivery areas and charges, working-day calendar (Sundays, public
- * holidays, owner-blocked dates, configurable Saturdays), lead-time and preparation-time rules, nearby-only cake
- * delivery, the public availability calendar and the internal validation contract
+ * <p>Part A (implemented): delivery settings, delivery areas and charges, working-day calendar (configurable
+ * Saturdays, Sundays and public holidays; owner-blocked dates always closed), lead-time and preparation-time
+ * rules, nearby-only cake delivery, the public availability calendar and the internal validation contract
  * {@link com.apgift.delivery.api.DeliveryValidationService} used by Modules 3, 4 and 5.
  *
  * <p>Part B (implemented): couriers, delivery records with their own status and event history (handoff and delivery

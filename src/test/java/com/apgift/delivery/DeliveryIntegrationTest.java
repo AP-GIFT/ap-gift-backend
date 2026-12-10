@@ -100,6 +100,8 @@ class DeliveryIntegrationTest {
         String body = body(mockMvc.perform(bearer(get(ADMIN + "/delivery"), owner)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.minLeadWorkingDays").value(3))
                 .andExpect(jsonPath("$.sundaysUnavailable").value(true))
+                .andExpect(jsonPath("$.sundayDeliveries").value(false))
+                .andExpect(jsonPath("$.publicHolidayDeliveries").value(false))
                 .andExpect(jsonPath("$.nearbyOnlyCategorySlugs[0]").value("customized-cakes")));
         int version = JsonPath.read(body, "$.version");
         mockMvc.perform(bearer(patch(ADMIN + "/delivery"), owner)
@@ -112,6 +114,70 @@ class DeliveryIntegrationTest {
         mockMvc.perform(bearer(patch(ADMIN + "/delivery"), owner)
                         .content("{\"minLeadWorkingDays\":0,\"version\":" + (version + 1) + "}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void ownerCanTurnSundayAndHolidayDeliveriesOnWhileBlockedDatesStayClosed() throws Exception {
+        LocalDate sunday = today.plusDays(14).with(java.time.temporal.TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
+        LocalDate holiday = sunday.plusDays(3); // a Wednesday
+        LocalDate blockedSunday = sunday.plusDays(7);
+        block(holiday, "PUBLIC_HOLIDAY", "Test Poya Day").andExpect(status().isCreated());
+        block(blockedSunday, "SHOP_CLOSURE", "Stock taking").andExpect(status().isCreated());
+        assertCode(() -> delivery.validateRequestedDate(DeliveryCheck.forArea(nearArea, sunday, List.of())),
+                "DELIVERY_DATE_SUNDAY");
+        assertCode(() -> delivery.validateRequestedDate(DeliveryCheck.forArea(nearArea, holiday, List.of())),
+                "DELIVERY_DATE_PUBLIC_HOLIDAY");
+
+        int version = JsonPath.read(body(mockMvc.perform(bearer(get(ADMIN + "/delivery"), owner))
+                .andExpect(status().isOk())), "$.version");
+        String updated = body(mockMvc.perform(bearer(patch(ADMIN + "/delivery"), owner)
+                        .content("{\"sundayDeliveries\":true,\"publicHolidayDeliveries\":true,\"version\":"
+                                + version + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sundayDeliveries").value(true))
+                .andExpect(jsonPath("$.publicHolidayDeliveries").value(true))
+                .andExpect(jsonPath("$.sundaysUnavailable").value(false))
+                .andExpect(jsonPath("$.publicHolidaysUnavailable").value(false))
+                .andExpect(jsonPath("$.saturdayDeliveries").value(true)));
+
+        assertThat(delivery.validateRequestedDate(DeliveryCheck.forArea(nearArea, sunday, List.of())).date())
+                .isEqualTo(sunday);
+        assertThat(delivery.validateConfirmedDate(DeliveryCheck.forArea(nearArea, holiday, List.of())).date())
+                .isEqualTo(holiday);
+        assertCode(() -> delivery.validateRequestedDate(DeliveryCheck.forArea(nearArea, blockedSunday, List.of())),
+                "DELIVERY_DATE_BLOCKED");
+        String days = body(availability("from=" + sunday + "&to=" + blockedSunday + "&areaId=" + nearArea)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rules.sundayDeliveries").value(true))
+                .andExpect(jsonPath("$.rules.publicHolidayDeliveries").value(true)));
+        assertThat(JsonPath.<List<String>>read(days, "$.days[?(@.date == '" + sunday + "')].status"))
+                .containsExactly("AVAILABLE");
+        assertThat(JsonPath.<List<String>>read(days, "$.days[?(@.date == '" + holiday + "')].status"))
+                .containsExactly("AVAILABLE");
+        assertThat(JsonPath.<List<String>>read(days, "$.days[?(@.date == '" + blockedSunday + "')].status"))
+                .containsExactly("BLOCKED");
+
+        int next = JsonPath.read(updated, "$.version");
+        mockMvc.perform(bearer(patch(ADMIN + "/delivery"), owner)
+                        .content("{\"sundayDeliveries\":false,\"version\":" + next + "}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.sundayDeliveries").value(false))
+                .andExpect(jsonPath("$.publicHolidayDeliveries").value(true));
+        assertCode(() -> delivery.validateRequestedDate(DeliveryCheck.forArea(nearArea, sunday, List.of())),
+                "DELIVERY_DATE_SUNDAY");
+    }
+
+    @Test
+    void alreadyConfirmedDateSurvivesLaterDaySettingChangesButNotBlocking() throws Exception {
+        LocalDate sunday = today.plusDays(14).with(java.time.temporal.TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
+        // Sundays are off (default): a kept, already-confirmed Sunday stays valid; a newly chosen Sunday does not.
+        assertThat(delivery.validateConfirmedDate(DeliveryCheck.forArea(nearArea, sunday, List.of()), sunday).date())
+                .isEqualTo(sunday);
+        assertCode(() -> delivery.validateConfirmedDate(DeliveryCheck.forArea(nearArea, sunday, List.of()),
+                sunday.minusDays(1)), "DELIVERY_DATE_SUNDAY");
+        LocalDate blocked = sunday.plusDays(2);
+        block(blocked, "SHOP_CLOSURE", "Stock taking").andExpect(status().isCreated());
+        assertCode(() -> delivery.validateConfirmedDate(DeliveryCheck.forArea(nearArea, blocked, List.of()),
+                blocked), "DELIVERY_DATE_BLOCKED");
     }
 
     @Test

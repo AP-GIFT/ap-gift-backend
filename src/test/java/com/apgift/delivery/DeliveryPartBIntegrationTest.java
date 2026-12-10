@@ -158,6 +158,9 @@ class DeliveryPartBIntegrationTest {
         }
         mvc.perform(as(put(d + "/schedule"), owner).content("{\"confirmedDate\":\"" + sunday + "\"}"))
                 .andExpect(status().isUnprocessableEntity());
+        // re-saving the order's own confirmed date is always accepted (settings changes never invalidate it)
+        mvc.perform(as(put(d + "/schedule"), owner).content("{\"confirmedDate\":\"" + date + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.row.confirmedDate").value(date));
         // handoff needs a courier, then a packed order
         mvc.perform(as(post(d + "/status"), owner).content("{\"status\":\"HANDED_TO_COURIER\"}"))
                 .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("COURIER_REQUIRED"));
@@ -192,8 +195,8 @@ class DeliveryPartBIntegrationTest {
                 .andExpect(jsonPath("$.allowedStatuses.length()").value(0));
         mvc.perform(as(post(d + "/status"), owner).content("{\"status\":\"RETURNED\"}"))
                 .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("DELIVERY_CLOSED"));
-        // history keeps every step
-        mvc.perform(as(get(d), owner)).andExpect(jsonPath("$.events.length()").value(6));
+        // history keeps every step (including the re-saved schedule)
+        mvc.perform(as(get(d), owner)).andExpect(jsonPath("$.events.length()").value(7));
         // customers never reach delivery management
         mvc.perform(as(get(ADMIN + "/deliveries"), customer)).andExpect(status().isForbidden());
     }

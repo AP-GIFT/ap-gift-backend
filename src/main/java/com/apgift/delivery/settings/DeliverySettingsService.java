@@ -63,8 +63,9 @@ public class DeliverySettingsService {
         if (areaList.stream().filter(AreaResponse::active).noneMatch(AreaResponse::cakeDeliveryAllowed)) {
             warnings.add("No nearby areas are approved for customized cakes, so cakes cannot be delivered.");
         }
-        if (!blockedDates.existsByTypeAndDateBetween(BlockedDateType.PUBLIC_HOLIDAY, today,
-                today.plusDays(s.getBookingHorizonDays()))) {
+        boolean holidaysRecorded = blockedDates.existsByTypeAndDateBetween(BlockedDateType.PUBLIC_HOLIDAY, today,
+                today.plusDays(s.getBookingHorizonDays()));
+        if (!s.isPublicHolidayDeliveries() && !holidaysRecorded) {
             warnings.add("No public holidays are recorded for the booking period. Add the official holiday dates.");
         }
         if (areaList.stream().anyMatch(AreaResponse::devFixture) || dates.stream()
@@ -72,7 +73,8 @@ public class DeliverySettingsService {
             warnings.add("Development fixtures are present. They are examples, not approved business values.");
         }
         return new DeliverySettingsResponse(s.getMinLeadWorkingDays(), s.isSaturdayDeliveries(),
-                s.getBookingHorizonDays(), s.getNearbyOnlyCategorySlugs(), true, true, s.getVersion(),
+                s.isSundayDeliveries(), s.isPublicHolidayDeliveries(), s.getBookingHorizonDays(),
+                s.getNearbyOnlyCategorySlugs(), !s.isSundayDeliveries(), !s.isPublicHolidayDeliveries(), s.getVersion(),
                 s.getUpdatedAt(), s.getUpdatedBy(), areaList, dates, warnings);
     }
 
@@ -85,6 +87,9 @@ public class DeliverySettingsService {
         Map<String, Object> before = snapshot(s);
         s.update(patch.minLeadWorkingDays() == null ? s.getMinLeadWorkingDays() : patch.minLeadWorkingDays(),
                 patch.saturdayDeliveries() == null ? s.isSaturdayDeliveries() : patch.saturdayDeliveries(),
+                patch.sundayDeliveries() == null ? s.isSundayDeliveries() : patch.sundayDeliveries(),
+                patch.publicHolidayDeliveries() == null ? s.isPublicHolidayDeliveries()
+                        : patch.publicHolidayDeliveries(),
                 patch.bookingHorizonDays() == null ? s.getBookingHorizonDays() : patch.bookingHorizonDays(),
                 patch.nearbyOnlyCategorySlugs() == null ? s.getNearbyOnlyCategorySlugs()
                         : patch.nearbyOnlyCategorySlugs().stream().map(String::trim).distinct().toList());
@@ -98,6 +103,8 @@ public class DeliverySettingsService {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("minLeadWorkingDays", s.getMinLeadWorkingDays());
         m.put("saturdayDeliveries", s.isSaturdayDeliveries());
+        m.put("sundayDeliveries", s.isSundayDeliveries());
+        m.put("publicHolidayDeliveries", s.isPublicHolidayDeliveries());
         m.put("bookingHorizonDays", s.getBookingHorizonDays());
         m.put("nearbyOnlyCategorySlugs", s.getNearbyOnlyCategorySlugs());
         return m;

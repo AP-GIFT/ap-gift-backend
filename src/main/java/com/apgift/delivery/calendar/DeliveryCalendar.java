@@ -7,38 +7,52 @@ import java.util.Map;
 /**
  * Pure delivery-calendar rules (no database), so they are easy to test and identical for every caller.
  *
- * <p>A working day is a day the shop prepares and delivers: not a Sunday, not a public holiday, not an
- * owner-blocked date, and a Saturday only when Saturday deliveries are on. The earliest delivery date is the N-th
- * working day after today (today, the order date, never counts), where N is the required lead time.
+ * <p>A working day is a day the shop prepares and delivers: never an owner-blocked (shop closure) date; a Sunday
+ * only when Sunday deliveries are on; a public holiday (an owner-entered calendar date) only when public-holiday
+ * deliveries are on; a Saturday only when Saturday deliveries are on. The earliest delivery date is the N-th working
+ * day after today (today, the order date, never counts), where N is the required lead time.
  *
- * @param today              business date in Asia/Colombo
- * @param saturdayDeliveries whether Saturdays are working and delivery days
- * @param closures           public holidays and blocked dates by date
- * @param horizonDays        last bookable date = today + horizonDays
+ * @param today                   business date in Asia/Colombo
+ * @param saturdayDeliveries      whether Saturdays are working and delivery days
+ * @param sundayDeliveries        whether Sundays are working and delivery days
+ * @param publicHolidayDeliveries whether public-holiday calendar dates are working and delivery days
+ * @param closures                public holidays and blocked dates by date
+ * @param horizonDays             last bookable date = today + horizonDays
  */
-public record DeliveryCalendar(LocalDate today, boolean saturdayDeliveries, Map<LocalDate, BlockedDateType> closures,
-        int horizonDays) {
+public record DeliveryCalendar(LocalDate today, boolean saturdayDeliveries, boolean sundayDeliveries,
+        boolean publicHolidayDeliveries, Map<LocalDate, BlockedDateType> closures, int horizonDays) {
 
     public DeliveryCalendar {
         closures = Map.copyOf(closures);
     }
 
+    /** Calendar with the default rules: no Sunday and no public-holiday deliveries. */
+    public DeliveryCalendar(LocalDate today, boolean saturdayDeliveries, Map<LocalDate, BlockedDateType> closures,
+            int horizonDays) {
+        this(today, saturdayDeliveries, false, false, closures, horizonDays);
+    }
+
     /** Closure reason for a date, or null when it is a working day. Lead time is not considered. */
     public DayStatus closure(LocalDate date) {
-        if (date.getDayOfWeek() == DayOfWeek.SUNDAY) {
+        if (!sundayDeliveries && date.getDayOfWeek() == DayOfWeek.SUNDAY) {
             return DayStatus.SUNDAY;
         }
         BlockedDateType closed = closures.get(date);
-        if (closed == BlockedDateType.PUBLIC_HOLIDAY) {
+        if (!publicHolidayDeliveries && closed == BlockedDateType.PUBLIC_HOLIDAY) {
             return DayStatus.PUBLIC_HOLIDAY;
         }
-        if (closed == BlockedDateType.SHOP_CLOSURE) {
+        if (closed == BlockedDateType.SHOP_CLOSURE) { // always closed, whatever the day settings
             return DayStatus.BLOCKED;
         }
         if (!saturdayDeliveries && date.getDayOfWeek() == DayOfWeek.SATURDAY) {
             return DayStatus.SATURDAY_CLOSED;
         }
         return null;
+    }
+
+    /** Same calendar with Saturdays, Sundays and public holidays open; blocked (shop-closure) dates stay closed. */
+    public DeliveryCalendar withAllWeekdaysAndHolidaysOpen() {
+        return new DeliveryCalendar(today, true, true, true, closures, horizonDays);
     }
 
     public boolean isWorkingDay(LocalDate date) {

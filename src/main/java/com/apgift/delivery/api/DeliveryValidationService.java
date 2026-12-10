@@ -62,7 +62,7 @@ public class DeliveryValidationService {
         this.businessTime = businessTime;
     }
 
-    /** The current calendar (today in Asia/Colombo, Saturdays setting, holidays and blocked dates). */
+    /** The current calendar (today in Asia/Colombo, Saturday/Sunday/holiday settings, holidays and blocked dates). */
     public DeliveryCalendar calendar() {
         DeliverySettings current = settings.current();
         LocalDate today = businessTime.today();
@@ -70,8 +70,13 @@ public class DeliveryValidationService {
         for (BlockedDate blocked : blockedDates.findByDateGreaterThanEqualOrderByDateAsc(today)) {
             closures.put(blocked.getDate(), blocked.getType());
         }
-        return new DeliveryCalendar(today, current.isSaturdayDeliveries(), closures,
-                current.getBookingHorizonDays());
+        return new DeliveryCalendar(today, current.isSaturdayDeliveries(), current.isSundayDeliveries(),
+                current.isPublicHolidayDeliveries(), closures, current.getBookingHorizonDays());
+    }
+
+    /** Whether the owner has turned Sunday deliveries on (Module 3 bulk inquiry preferred dates). */
+    public boolean sundayDeliveries() {
+        return settings.current().isSundayDeliveries();
     }
 
     /** For Module 3 bulk inquiry dates and others: true when the date is a working delivery day (not lead time). */
@@ -109,15 +114,25 @@ public class DeliveryValidationService {
 
     /** Validates a customer-requested date and destination; returns the charge and snapshot data. */
     public DeliveryQuote validateRequestedDate(DeliveryCheck check) {
-        return validate(check, DateKind.REQUESTED);
+        return validate(check, DateKind.REQUESTED, false);
     }
 
     /** Validates an owner-confirmed date: same destination rules, closures apply, customer lead time does not. */
     public DeliveryQuote validateConfirmedDate(DeliveryCheck check) {
-        return validate(check, DateKind.CONFIRMED);
+        return validate(check, DateKind.CONFIRMED, false);
     }
 
-    private DeliveryQuote validate(DeliveryCheck check, DateKind kind) {
+    /**
+     * As {@link #validateConfirmedDate(DeliveryCheck)}, but when the date equals the order's already-confirmed date
+     * the Saturday, Sunday and public-holiday settings are not re-applied, so changing those settings never
+     * invalidates existing confirmed orders. Blocked dates, past dates, the horizon and area rules still apply.
+     */
+    public DeliveryQuote validateConfirmedDate(DeliveryCheck check, LocalDate alreadyConfirmedDate) {
+        boolean kept = check.date() != null && check.date().equals(alreadyConfirmedDate);
+        return validate(check, DateKind.CONFIRMED, kept);
+    }
+
+    private DeliveryQuote validate(DeliveryCheck check, DateKind kind, boolean keptConfirmedDate) {
         if (check.date() == null) {
             throw new BusinessRuleException("DELIVERY_DATE_REQUIRED", "Choose a delivery date.");
         }
@@ -125,7 +140,7 @@ public class DeliveryValidationService {
                 check.extraPreparationDays(), false);
         AreaView area = requireDestination(check, requirements);
         int workingDays = requirements.workingDays() + area.extraLeadWorkingDays();
-        DeliveryCalendar calendar = calendar();
+        DeliveryCalendar calendar = keptConfirmedDate ? calendar().withAllWeekdaysAndHolidaysOpen() : calendar();
         DayStatus status = kind == DateKind.REQUESTED ? calendar.status(check.date(), workingDays)
                 : calendar.confirmedStatus(check.date());
         if (status != DayStatus.AVAILABLE) {
