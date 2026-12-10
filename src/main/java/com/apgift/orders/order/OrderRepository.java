@@ -30,6 +30,13 @@ public interface OrderRepository extends JpaRepository<CustomerOrder, Long>, Jpa
 
     List<CustomerOrder> findByOrderByPlacedAtDesc(Pageable pageable);
 
+    /** Module 8 reports: orders confirmed in a period (same basis as Module 7 sales). */
+    List<CustomerOrder> findByConfirmedAtGreaterThanEqualAndConfirmedAtLessThanOrderByConfirmedAtAsc(Instant from,
+            Instant to);
+
+    /** Module 8 delivery management: orders with a delivery destination in the given statuses. */
+    List<CustomerOrder> findByDeliveryAreaIdIsNotNullAndStatusIn(java.util.Collection<OrderStatus> statuses);
+
     @Query(value = "select nextval('order_reference_seq')", nativeQuery = true)
     long nextReferenceNumber();
 }

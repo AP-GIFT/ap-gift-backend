@@ -25,9 +25,11 @@ public class InventoryQueryService {
     private final InventoryBalanceRepository balances;
     private final InventoryAdminService inventory;
     private final PurchaseService purchases;
+    private final com.apgift.inventory.stock.StockMovementRepository movements;
 
     public InventoryQueryService(InventoryBalanceRepository balances, InventoryAdminService inventory,
-            PurchaseService purchases) {
+            PurchaseService purchases, com.apgift.inventory.stock.StockMovementRepository movements) {
+        this.movements = movements;
         this.balances = balances;
         this.inventory = inventory;
         this.purchases = purchases;
@@ -60,6 +62,30 @@ public class InventoryQueryService {
     @Transactional(readOnly = true)
     public List<InventoryRow> lowStock(int limit) {
         return inventory.lowStock(limit);
+    }
+
+    /** Every inventory row (tracked and untracked variants), for Module 8 reports and exports. */
+    @Transactional(readOnly = true)
+    public List<InventoryRow> allStock() {
+        java.util.ArrayList<InventoryRow> rows = new java.util.ArrayList<>();
+        var filter = new InventoryAdminService.Filter(null, null, null, null);
+        for (int page = 0; ; page++) {
+            var result = inventory.list(filter, page, 100);
+            rows.addAll(result.content());
+            if (page + 1 >= result.totalPages()) {
+                return rows;
+            }
+        }
+    }
+
+    /** Stock movement totals of one type in a period (Module 8 inventory report). */
+    public record MovementTotal(String type, long movements, long onHandChange, long reservedChange) {
+    }
+
+    @Transactional(readOnly = true)
+    public List<MovementTotal> movementTotals(java.time.Instant from, java.time.Instant to) {
+        return movements.totalsByType(from, to).stream().map(r -> new MovementTotal(r[0].toString(),
+                ((Number) r[1]).longValue(), ((Number) r[2]).longValue(), ((Number) r[3]).longValue())).toList();
     }
 
     @Transactional(readOnly = true)

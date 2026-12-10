@@ -16,9 +16,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrderQueryService {
 
     private final OrderRepository orders;
+    private final com.apgift.orders.order.OrderStatusHistoryRepository history;
 
-    public OrderQueryService(OrderRepository orders) {
+    public OrderQueryService(OrderRepository orders,
+            com.apgift.orders.order.OrderStatusHistoryRepository history) {
         this.orders = orders;
+        this.history = history;
     }
 
     @Transactional(readOnly = true)
@@ -48,6 +51,31 @@ public class OrderQueryService {
     @Transactional(readOnly = true)
     public boolean isOwnedBy(String reference, long customerId) {
         return orders.findByReferenceAndCustomerId(reference, customerId).isPresent();
+    }
+
+    /** Module 8 reports: orders confirmed in [from, to), including ones cancelled later (callers filter). */
+    @Transactional(readOnly = true)
+    public java.util.List<OrderSummary> confirmedBetween(java.time.Instant from, java.time.Instant to) {
+        return orders.findByConfirmedAtGreaterThanEqualAndConfirmedAtLessThanOrderByConfirmedAtAsc(from, to).stream()
+                .map(OrderQueryService::summary).toList();
+    }
+
+    /** Module 8 delivery management: delivery orders in the given statuses (names of OrderStatus). */
+    @Transactional(readOnly = true)
+    public java.util.List<OrderSummary> deliveryOrders(java.util.Collection<String> statuses) {
+        var wanted = statuses.stream().map(com.apgift.orders.order.OrderStatus::valueOf).toList();
+        return orders.findByDeliveryAreaIdIsNotNullAndStatusIn(wanted).stream().map(OrderQueryService::summary)
+                .toList();
+    }
+
+    /** Module 8 tracking: the customer-visible status history of one order, oldest first. */
+    @Transactional(readOnly = true)
+    public java.util.List<OrderContracts.TimelineEntry> customerTimeline(long orderId) {
+        return history.findByOrderIdOrderByCreatedAtAscIdAsc(orderId).stream()
+                .filter(com.apgift.orders.order.OrderStatusHistory::isCustomerVisible)
+                .map(h -> new OrderContracts.TimelineEntry(h.getToStatus().name(), h.getToStatus().label(),
+                        h.getNote(), h.getCreatedAt()))
+                .toList();
     }
 
     static OrderSummary summary(CustomerOrder o) {

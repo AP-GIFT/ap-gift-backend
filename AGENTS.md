@@ -75,7 +75,10 @@ Issue #9 Part A (Module 8 delivery eligibility and scheduling) is implemented in
 
 - Validate delivery areas and dates only through `delivery.api.DeliveryValidationService`: `validateRequestedDate` (customer choice, full rules) and `validateConfirmedDate` (owner confirmation, no customer lead time). Call it again when saving; the frontend calendar is only guidance.
 - Calendar helpers for other modules: `isDeliveryDay`, `earliestDeliveryDate`. Delivery charges come only from owner-configured areas (`DeliveryQuote.deliveryCharge`); never invent one.
-- Part B (delivery records, couriers, tracking, reports, CSV exports) is not built yet.
+- Part B is implemented: couriers (`delivery.courier`), one delivery record per order with its own status and event history (`delivery.record.DeliveryService`), secure order tracking (`delivery.tracking`), reports and CSV exports (`delivery.report`).
+- Delivery status is separate from order status. Handing a parcel to the courier calls Module 4 `OrderLifecycleService.recordDeliveryEvent(DISPATCHED)`; delivery calls it with DELIVERED. Never change order status from delivery code any other way.
+- Actual courier cost reaches Module 7 only through `finance.api.CourierCostProvider` (implemented by `DeliveryCourierCostProvider`).
+- Reports read Module 4/6/7 public services (`OrderQueryService`, `InventoryQueryService`, `FinancialSummaryService`, `OrderCostingService`, `PaymentObligationService`); they never recalculate money or keep report tables. CSV text goes through `CsvWriter` (formula-injection safe).
 
 ## Permanent development workflow
 
