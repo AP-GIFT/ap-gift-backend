@@ -8,7 +8,9 @@
  * delivery, the public availability calendar and the internal validation contract
  * {@link com.apgift.delivery.api.DeliveryValidationService} used by Modules 3, 4 and 5.
  *
- * <p>Not implemented yet (Part B): delivery records, courier details, delivery status, tracking, reports and CSV
- * exports.
+ * <p>Part B (implemented): couriers, delivery records with their own status and event history (handoff and delivery
+ * are reported to Module 4), actual courier cost for Module 7 ({@code DeliveryCourierCostProvider}), secure order
+ * tracking (order reference + SMS code to the order's phone, short-lived token), owner reports that read Modules 4, 6
+ * and 7, and formula-safe CSV exports.
  */
 package com.apgift.delivery;

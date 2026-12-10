@@ -325,7 +325,7 @@ class CatalogIntegrationTest {
                 .andExpect(jsonPath("$.finance.status").value("AVAILABLE"))
                 .andExpect(jsonPath("$.finance.data.salesRevenue").isString())
                 .andExpect(jsonPath("$.finance.data.paymentsAwaitingVerification").isNumber())
-                .andExpect(jsonPath("$.deliveries.status").value("UNAVAILABLE"))
+                .andExpect(jsonPath("$.deliveries.status").value("AVAILABLE"))
                 .andExpect(jsonPath("$.inventory.status").value("AVAILABLE"))
                 .andExpect(jsonPath("$.quotations.status").value("AVAILABLE"))
                 .andExpect(jsonPath("$.quotations.data.customRequestsAwaitingReview").isNumber())

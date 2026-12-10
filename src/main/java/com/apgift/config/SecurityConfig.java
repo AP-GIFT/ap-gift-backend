@@ -72,6 +72,11 @@ public class SecurityConfig {
                     // Module 8: public delivery calendar and approved delivery areas (read-only)
                     auth.requestMatchers(HttpMethod.GET, ApiPaths.V1 + "/delivery/availability",
                             ApiPaths.V1 + "/delivery/areas").permitAll();
+                    // Module 8: public order tracking (phone verification; data only with a tracking token or as the
+                    // signed-in owner of the order, checked in TrackingService)
+                    auth.requestMatchers(HttpMethod.POST, ApiPaths.V1 + "/tracking/verify",
+                            ApiPaths.V1 + "/tracking/verify/confirm").permitAll();
+                    auth.requestMatchers(HttpMethod.GET, ApiPaths.V1 + "/tracking/*").permitAll();
                     // Module 7: enabled checkout payment methods (no bank account details)
                     auth.requestMatchers(HttpMethod.GET, ApiPaths.V1 + "/payment-methods").permitAll();
                     auth.requestMatchers("/error").permitAll();
@@ -91,7 +96,7 @@ public class SecurityConfig {
         config.setAllowedOrigins(properties.cors().allowedOrigins());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Idempotency-Key",
-                "X-Requested-With"));
+                "X-Requested-With", "X-Tracking-Token"));
         config.setExposedHeaders(List.of("Location", "Retry-After", "Content-Disposition"));
         config.setAllowCredentials(true); // refresh cookie; origins are an explicit list, never "*"
         config.setMaxAge(3600L);

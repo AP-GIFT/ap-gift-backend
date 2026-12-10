@@ -55,4 +55,8 @@ public final class OrderContracts {
             String currency, String quotationReference, Instant placedAt, Instant confirmedAt,
             List<OrderLine> lines) {
     }
+
+    /** One customer-visible step of the order lifecycle (Module 8 tracking timeline). */
+    public record TimelineEntry(String status, String label, String note, Instant at) {
+    }
 }
