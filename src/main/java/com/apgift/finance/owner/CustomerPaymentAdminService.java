@@ -123,8 +123,11 @@ public class CustomerPaymentAdminService {
         Map<Long, Long> awaiting = ids.isEmpty() ? Map.of()
                 : proofs.findByObligationIdInAndStatus(ids, ProofStatus.SUBMITTED).stream()
                         .collect(Collectors.groupingBy(PaymentProof::getObligationId, Collectors.counting()));
+        Map<Long, OrderSummary> orderById = orders.findAllById(result.getContent().stream()
+                .map(PaymentObligation::getOrderId).distinct().toList()).stream()
+                .collect(Collectors.toMap(OrderSummary::orderId, Function.identity()));
         return PageResponse.from(result, o -> row(o, ledger.getOrDefault(o.getId(), List.of()),
-                awaiting.getOrDefault(o.getId(), 0L)));
+                awaiting.getOrDefault(o.getId(), 0L), Optional.ofNullable(orderById.get(o.getOrderId()))));
     }
 
     @Transactional(readOnly = true)
@@ -173,7 +176,8 @@ public class CustomerPaymentAdminService {
         return orders.requireByReference(orderReference).orderId();
     }
 
-    private CustomerPaymentRow row(PaymentObligation o, List<PaymentTransaction> txs, long awaiting) {
+    private CustomerPaymentRow row(PaymentObligation o, List<PaymentTransaction> txs, long awaiting,
+            Optional<OrderSummary> order) {
         BigDecimal paid = sum(txs, TransactionKind.PAYMENT);
         BigDecimal refunded = sum(txs, TransactionKind.REFUND);
         BigDecimal net = OutstandingBalance.netPaid(txs);
@@ -181,7 +185,6 @@ public class CustomerPaymentAdminService {
                 : OutstandingBalance.outstanding(o.getAmountDue(), net);
         LocalDate last = txs.stream().filter(t -> t.getKind() == TransactionKind.PAYMENT)
                 .map(PaymentTransaction::getReceivedOn).max(Comparator.naturalOrder()).orElse(null);
-        Optional<OrderSummary> order = orders.findById(o.getOrderId());
         return new CustomerPaymentRow(o.getOrderReference(), o.getOrderType().name(),
                 order.map(OrderSummary::status).orElse(null), order.map(OrderSummary::customerName).orElse(null),
                 o.getPaymentMethod(), o.getStatus(), o.getAmountDue(), paid, refunded, outstanding, awaiting, last,

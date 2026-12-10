@@ -197,12 +197,7 @@ public class FinancialSummaryService {
         BigDecimal estCost = BigDecimal.ZERO;
         BigDecimal completeSales = BigDecimal.ZERO;
         BigDecimal actCost = BigDecimal.ZERO;
-        for (Long id : orderIds) {
-            var order = orders.findById(id);
-            if (order.isEmpty()) {
-                continue;
-            }
-            OrderCosting c = costing.costing(order.get());
+        for (OrderCosting c : costing.costings(orders.findAllById(orderIds)).values()) {
             if (c.sales() == null) {
                 continue;
             }

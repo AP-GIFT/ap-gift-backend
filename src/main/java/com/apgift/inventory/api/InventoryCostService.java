@@ -69,6 +69,22 @@ public class InventoryCostService {
                 .toList();
     }
 
+    /** issuedCosts for many references in one query, keyed by reference id (references with none are left out). */
+    @Transactional(readOnly = true)
+    public Map<String, List<IssuedCost>> issuedCosts(String referenceType, Collection<String> referenceIds) {
+        Map<String, List<IssuedCost>> result = new HashMap<>();
+        if (referenceIds == null || referenceIds.isEmpty()) {
+            return result;
+        }
+        reservations.findByReferenceTypeAndReferenceIdInOrderByVariantId(referenceType, referenceIds).stream()
+                .filter(r -> r.getStatus() == ReservationStatus.ISSUED)
+                .forEach(r -> result.computeIfAbsent(r.getReferenceId(), k -> new java.util.ArrayList<>())
+                        .add(new IssuedCost(r.getVariantId(), r.getQuantity(), r.getIssuedUnitCost(),
+                                r.getIssuedUnitCost() == null ? null
+                                        : r.getIssuedUnitCost().multiply(BigDecimal.valueOf(r.getQuantity())))));
+        return result;
+    }
+
     /** Purchases dated within the inclusive range (cancelled ones included, flagged by status). */
     @Transactional(readOnly = true)
     public List<PurchaseCost> purchaseCosts(LocalDate from, LocalDate to) {

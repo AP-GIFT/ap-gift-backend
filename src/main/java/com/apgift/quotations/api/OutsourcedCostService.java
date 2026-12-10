@@ -35,7 +35,23 @@ public class OutsourcedCostService {
 
     @Transactional(readOnly = true)
     public OrderJobCosts costsForOrder(long orderId) {
-        List<JobCost> costs = toCosts(jobs.findByOrderIdOrderByIdAsc(orderId));
+        return totals(orderId, toCosts(jobs.findByOrderIdOrderByIdAsc(orderId)));
+    }
+
+    /** costsForOrder for many orders with two queries; every requested order gets an entry. */
+    @Transactional(readOnly = true)
+    public Map<Long, OrderJobCosts> costsForOrders(java.util.Collection<Long> orderIds) {
+        Map<Long, OrderJobCosts> result = new java.util.HashMap<>();
+        if (orderIds == null || orderIds.isEmpty()) {
+            return result;
+        }
+        Map<Long, List<JobCost>> byOrder = toCosts(jobs.findByOrderIdInOrderByIdAsc(orderIds)).stream()
+                .collect(Collectors.groupingBy(JobCost::orderId));
+        orderIds.forEach(id -> result.put(id, totals(id, byOrder.getOrDefault(id, List.of()))));
+        return result;
+    }
+
+    private static OrderJobCosts totals(long orderId, List<JobCost> costs) {
         BigDecimal actual = costs.stream().map(JobCost::actualCost).filter(a -> a != null)
                 .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2);
         List<JobCost> withoutActual = costs.stream()

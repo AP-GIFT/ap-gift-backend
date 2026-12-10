@@ -100,6 +100,18 @@ public class DesignApprovalService {
         return requests.findBySubjectTypeAndSubjectReference(subjectType, subjectReference).map(this::summary);
     }
 
+    /** findBySubject for many subjects in one query, keyed by subject reference (subjects without one are left out). */
+    @Transactional(readOnly = true)
+    public Map<String, DesignSummary> findBySubjects(String subjectType, java.util.Collection<String> subjectReferences) {
+        Map<String, DesignSummary> result = new java.util.HashMap<>();
+        if (subjectReferences == null || subjectReferences.isEmpty()) {
+            return result;
+        }
+        requests.findBySubjectTypeAndSubjectReferenceIn(subjectType, subjectReferences)
+                .forEach(r -> result.put(r.getSubjectReference(), summary(r)));
+        return result;
+    }
+
     /** True when the customer approved the current design (Module 5 must check this before printing). */
     @Transactional(readOnly = true)
     public boolean isApproved(String subjectType, String subjectReference) {

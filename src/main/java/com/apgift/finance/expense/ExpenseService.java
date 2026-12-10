@@ -281,6 +281,18 @@ public class ExpenseService {
                 .map(e -> view(e, names)).toList();
     }
 
+    /** directCostsForOrder for many orders in one query, keyed by order id (orders with none are left out). */
+    @Transactional(readOnly = true)
+    public Map<Long, List<ExpenseView>> directCostsForOrders(java.util.Collection<Long> orderIds) {
+        if (orderIds == null || orderIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> names = categoryNames();
+        return expenses.findByOrderIdInAndStatusOrderByExpenseDateAscIdAsc(orderIds, Expense.Status.ACTIVE).stream()
+                .collect(Collectors.groupingBy(Expense::getOrderId, Collectors.mapping(e -> view(e, names),
+                        Collectors.toList())));
+    }
+
     @Transactional(readOnly = true)
     public ExpenseTotals totalsBetween(LocalDate from, LocalDate to) {
         Map<Long, String> names = categoryNames();

@@ -21,6 +21,9 @@ public interface DesignRequestRepository extends JpaRepository<DesignRequest, Lo
 
     Optional<DesignRequest> findBySubjectTypeAndSubjectReference(String subjectType, String subjectReference);
 
+    List<DesignRequest> findBySubjectTypeAndSubjectReferenceIn(String subjectType,
+            java.util.Collection<String> subjectReferences);
+
     List<DesignRequest> findByCustomerUserIdOrderByUpdatedAtDesc(Long customerUserId);
 
     Page<DesignRequest> findByStatus(DesignStatus status, Pageable pageable);

@@ -181,6 +181,20 @@ public class InventoryReservationService {
                 .map(r -> new ReservedLine(r.getVariantId(), r.getQuantity(), true)).toList();
     }
 
+    /** reservationsOf for many references in one query, keyed by reference id (references with none are left out). */
+    @Transactional(readOnly = true)
+    public Map<String, List<ReservedLine>> reservationsOf(String referenceType, java.util.Collection<String> referenceIds) {
+        Map<String, List<ReservedLine>> result = new java.util.HashMap<>();
+        if (referenceIds == null || referenceIds.isEmpty()) {
+            return result;
+        }
+        reservations.findByReferenceTypeAndReferenceIdInOrderByVariantId(referenceType, referenceIds).stream()
+                .filter(r -> r.getStatus() == ReservationStatus.ACTIVE)
+                .forEach(r -> result.computeIfAbsent(r.getReferenceId(), k -> new java.util.ArrayList<>())
+                        .add(new ReservedLine(r.getVariantId(), r.getQuantity(), true)));
+        return result;
+    }
+
     private ReservationResult replay(String type, String id, Map<Long, Integer> wanted,
             List<InventoryReservation> existing) {
         Map<Long, Integer> held = new TreeMap<>();

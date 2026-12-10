@@ -106,6 +106,17 @@ public class CatalogLookupService {
                 () -> new BusinessRuleException("PRODUCT_NOT_AVAILABLE", "This product is no longer available."));
     }
 
+    /** Category name per product id, for reports (one query; unknown ids are left out). */
+    @Transactional(readOnly = true)
+    public java.util.Map<Long, String> categoryNames(Collection<Long> productIds) {
+        java.util.Map<Long, String> result = new java.util.HashMap<>();
+        if (productIds == null || productIds.isEmpty()) {
+            return result;
+        }
+        products.findAllById(productIds).forEach(p -> result.put(p.getId(), p.getCategory().getName()));
+        return result;
+    }
+
     /** Product with all variants (inactive included, marked not sellable) and its customization fields. */
     @Transactional(readOnly = true)
     public Optional<ProductSnapshot> findProduct(long productId) {

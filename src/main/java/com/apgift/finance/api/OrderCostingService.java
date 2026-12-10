@@ -24,10 +24,14 @@ import com.apgift.quotations.api.QuotationContracts.OrderJobCosts;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -128,31 +132,88 @@ public class OrderCostingService {
         return orders.findById(orderId).map(this::costing);
     }
 
+    /**
+     * Costing of many orders at once, keyed by order id (ids of unknown orders are left out). Every input is read with
+     * one query per module for all the orders, so reports cost a fixed number of queries whatever the order count.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, OrderCosting> costingsForOrders(Collection<Long> orderIds) {
+        OwnerGuard.requireOwner();
+        return costings(orders.findAllById(orderIds));
+    }
+
+    Map<Long, OrderCosting> costings(Collection<OrderSummary> list) {
+        Inputs in = load(list);
+        Map<Long, OrderCosting> result = new LinkedHashMap<>();
+        list.forEach(o -> result.put(o.orderId(), costing(o, in)));
+        return result;
+    }
+
     OrderCosting costing(OrderSummary order) {
+        return costing(order, load(List.of(order)));
+    }
+
+    /** What costing needs from every module, read in bulk for a set of orders. */
+    private record Inputs(Map<Long, PaymentObligation> obligations, Map<Long, List<PaymentTransaction>> transactions,
+            Map<String, List<IssuedCost>> issued, Map<String, List<ReservedLine>> reserved,
+            Map<Long, BigDecimal> averages, Map<Long, OrderJobCosts> jobs, Map<Long, BigDecimal> paidPerJob,
+            boolean courierConnected, Map<Long, CourierCost> courier, Map<Long, List<ExpenseView>> expenses) {
+
+        List<PaymentTransaction> transactionsOf(long orderId) {
+            PaymentObligation o = obligations.get(orderId);
+            return o == null ? List.of() : transactions.getOrDefault(o.getId(), List.of());
+        }
+    }
+
+    private Inputs load(Collection<OrderSummary> list) {
+        List<Long> ids = list.stream().map(OrderSummary::orderId).distinct().toList();
+        List<String> refs = list.stream().map(OrderSummary::reference).distinct().toList();
+        Map<Long, PaymentObligation> obligationByOrder = ids.isEmpty() ? Map.of()
+                : obligations.findByOrderIdIn(ids).stream()
+                        .collect(Collectors.toMap(PaymentObligation::getOrderId, o -> o, (a, b) -> a));
+        Map<Long, List<PaymentTransaction>> txs = obligationByOrder.isEmpty() ? Map.of()
+                : transactions.findByObligationIdIn(obligationByOrder.values().stream().map(PaymentObligation::getId)
+                        .toList()).stream()
+                        .sorted(Comparator.comparing(PaymentTransaction::getCreatedAt))
+                        .collect(Collectors.groupingBy(PaymentTransaction::getObligationId));
+        Map<String, List<IssuedCost>> issued = inventoryCosts.issuedCosts(ORDER_STOCK_REF, refs);
+        Map<String, List<ReservedLine>> reserved = reservations.reservationsOf(ORDER_STOCK_REF, refs);
+        Map<Long, BigDecimal> averages = inventoryCosts.currentAverageCosts(reserved.values().stream()
+                .flatMap(List::stream).map(ReservedLine::variantId).distinct().toList());
+        Map<Long, OrderJobCosts> jobs = jobCosts.costsForOrders(ids);
+        Map<Long, BigDecimal> paid = payables.paidPerJob(jobs.values().stream().flatMap(j -> j.jobs().stream())
+                .map(JobCost::jobId).toList());
+        CourierCostProvider provider = courierCosts.getIfAvailable();
+        Map<Long, CourierCost> courier = provider == null || ids.isEmpty() ? Map.of()
+                : provider.actualCourierCosts(ids);
+        return new Inputs(obligationByOrder, txs, issued, reserved, averages, jobs, paid, provider != null, courier,
+                expenses.directCostsForOrders(ids));
+    }
+
+    private OrderCosting costing(OrderSummary order, Inputs in) {
         List<String> missing = new ArrayList<>();
         List<String> notes = new ArrayList<>();
         List<CostComponent> components = new ArrayList<>();
 
         // ---- sales value (Module 4 total, Module 7 refunds)
-        SalesValue sales = salesValue(order, notes);
+        SalesValue sales = salesValue(order, in, notes);
 
         // ---- goods (Module 6)
         List<GoodsLine> goods = new ArrayList<>();
-        CostComponent goodsComponent = goods(order, goods, missing);
+        CostComponent goodsComponent = goods(order, in, goods, missing);
         components.add(goodsComponent);
 
         // ---- outsourced jobs (Module 5)
-        OrderJobCosts jc = jobCosts.costsForOrder(order.orderId());
-        Map<Long, BigDecimal> paid = payables.paidPerJob(jc.jobs().stream().map(JobCost::jobId).toList());
+        OrderJobCosts jc = in.jobs().get(order.orderId());
         List<JobLine> jobs = jc.jobs().stream().map(j -> new JobLine(j.jobReference(), j.jobType(), j.status(),
-                j.providerName(), j.estimatedCost(), j.actualCost(), paid.get(j.jobId()))).toList();
+                j.providerName(), j.estimatedCost(), j.actualCost(), in.paidPerJob().get(j.jobId()))).toList();
         components.add(jobsComponent(jc, missing));
 
         // ---- courier (Module 8, else COD remittance deduction)
-        components.add(courier(order, missing));
+        components.add(courier(order, in, missing));
 
         // ---- other direct costs (order-linked expenses)
-        List<ExpenseView> direct = expenses.directCostsForOrder(order.orderId());
+        List<ExpenseView> direct = in.expenses().getOrDefault(order.orderId(), List.of());
         BigDecimal directTotal = Money.of(direct.stream().map(ExpenseView::amount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
         components.add(new CostComponent("DIRECT_EXPENSES", "Other direct costs (linked expenses)", directTotal,
@@ -180,13 +241,11 @@ public class OrderCostingService {
                 components, goods, jobs, direct, estimated, actual, actualRecorded, complete, missing, notes);
     }
 
-    private SalesValue salesValue(OrderSummary order, List<String> notes) {
+    private SalesValue salesValue(OrderSummary order, Inputs in, List<String> notes) {
         if (order.total() == null) {
             return null;
         }
-        Optional<PaymentObligation> obligation = obligations.findByOrderId(order.orderId());
-        List<PaymentTransaction> txs = obligation.map(o -> transactions.findByObligationIdOrderByCreatedAtAsc(o.getId()))
-                .orElse(List.of());
+        List<PaymentTransaction> txs = in.transactionsOf(order.orderId());
         BigDecimal refunds = Money.of(txs.stream().filter(t -> t.getKind() == TransactionKind.REFUND)
                 .map(PaymentTransaction::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
         BigDecimal retained = OutstandingBalance.netPaid(txs);
@@ -201,8 +260,8 @@ public class OrderCostingService {
                 "CONFIRMED_TOTAL_LESS_REFUNDS");
     }
 
-    private CostComponent goods(OrderSummary order, List<GoodsLine> goods, List<String> missing) {
-        List<IssuedCost> issued = inventoryCosts.issuedCosts(ORDER_STOCK_REF, order.reference());
+    private CostComponent goods(OrderSummary order, Inputs in, List<GoodsLine> goods, List<String> missing) {
+        List<IssuedCost> issued = in.issued().getOrDefault(order.reference(), List.of());
         if (!issued.isEmpty()) {
             boolean unknown = false;
             BigDecimal total = BigDecimal.ZERO;
@@ -223,13 +282,12 @@ public class OrderCostingService {
                     unknown ? null : Money.of(total), unknown ? "NOT_RECORDED" : "ACTUAL",
                     "Inventory issue snapshot");
         }
-        List<ReservedLine> reserved = reservations.reservationsOf(ORDER_STOCK_REF, order.reference());
+        List<ReservedLine> reserved = in.reserved().getOrDefault(order.reference(), List.of());
         if (reserved.isEmpty()) {
             return new CostComponent("GOODS", "Stock items (acquisition cost)", null, null, "NOT_APPLICABLE",
                     "No stock reserved or issued");
         }
-        Map<Long, BigDecimal> averages = inventoryCosts.currentAverageCosts(reserved.stream()
-                .map(ReservedLine::variantId).toList());
+        Map<Long, BigDecimal> averages = in.averages();
         BigDecimal total = BigDecimal.ZERO;
         boolean unknown = false;
         for (ReservedLine r : reserved) {
@@ -265,29 +323,25 @@ public class OrderCostingService {
                 jc.jobs().size() + " job(s)");
     }
 
-    private CostComponent courier(OrderSummary order, List<String> missing) {
+    private CostComponent courier(OrderSummary order, Inputs in, List<String> missing) {
         if (order.deliveryAreaId() == null) {
             return new CostComponent("COURIER", "Courier", null, null, "NOT_APPLICABLE", "No delivery");
         }
-        CourierCostProvider provider = courierCosts.getIfAvailable();
-        Optional<CourierCost> recorded = provider == null ? Optional.empty()
-                : provider.actualCourierCost(order.orderId());
+        Optional<CourierCost> recorded = Optional.ofNullable(in.courier().get(order.orderId()));
         if (recorded.isPresent()) {
             BigDecimal amount = Money.of(recorded.get().amount());
             return new CostComponent("COURIER", "Courier", amount, amount, "ACTUAL", recorded.get().source());
         }
-        BigDecimal deducted = obligations.findByOrderId(order.orderId())
-                .map(o -> transactions.findByObligationIdOrderByCreatedAtAsc(o.getId()).stream()
-                        .filter(t -> t.getChannel() == PaymentChannel.COURIER_REMITTANCE && t.getCourierFee() != null)
-                        .map(PaymentTransaction::getCourierFee).reduce(BigDecimal.ZERO, BigDecimal::add))
-                .orElse(BigDecimal.ZERO);
+        BigDecimal deducted = in.transactionsOf(order.orderId()).stream()
+                .filter(t -> t.getChannel() == PaymentChannel.COURIER_REMITTANCE && t.getCourierFee() != null)
+                .map(PaymentTransaction::getCourierFee).reduce(BigDecimal.ZERO, BigDecimal::add);
         if (deducted.signum() > 0) {
             BigDecimal amount = Money.of(deducted);
             return new CostComponent("COURIER", "Courier", amount, amount, "ACTUAL", "Fee deducted from COD remittance");
         }
         missing.add("Actual courier cost is not recorded yet (Delivery, Module 8).");
         return new CostComponent("COURIER", "Courier", null, null, "NOT_RECORDED",
-                provider == null ? "Courier records are not connected yet (Module 8)" : "Not recorded yet");
+                !in.courierConnected() ? "Courier records are not connected yet (Module 8)" : "Not recorded yet");
     }
 
     /** Profit and margin with safe handling of a zero or missing sales value. */

@@ -37,6 +37,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -125,7 +126,9 @@ public class ReportService {
                 e.getValue().size(), sum(e.getValue().stream().map(OrderSummary::total)))).toList();
 
         // item values by category and product (line totals, delivery excluded)
-        Map<Long, String> categoryOf = new HashMap<>();
+        Map<Long, String> categoryOf = new HashMap<>(catalog.categoryNames(valid.stream()
+                .flatMap(o -> o.lines().stream()).map(OrderLine::productId).filter(Objects::nonNull).distinct()
+                .toList()));
         Map<String, BigDecimal[]> categories = new LinkedHashMap<>();
         Map<String, Object[]> products = new LinkedHashMap<>();
         for (OrderSummary o : valid) {
@@ -253,11 +256,11 @@ public class ReportService {
         Range r = range(fromDate, toDate);
         var zone = time.zone();
         List<OrderProfitRow> rows = new ArrayList<>();
-        for (OrderSummary o : confirmedOrders(r)) {
-            if (CLOSED.contains(o.status())) {
-                continue; // same rule as Module 7: cancelled orders are not sales
-            }
-            costing.costingForOrder(o.orderId()).filter(c -> c.sales() != null).ifPresent(c -> rows.add(
+        // same rule as Module 7: cancelled orders are not sales
+        List<OrderSummary> open = confirmedOrders(r).stream().filter(o -> !CLOSED.contains(o.status())).toList();
+        var costings = costing.costingsForOrders(open.stream().map(OrderSummary::orderId).toList());
+        for (OrderSummary o : open) {
+            Optional.ofNullable(costings.get(o.orderId())).filter(c -> c.sales() != null).ifPresent(c -> rows.add(
                     new OrderProfitRow(o.reference(), o.orderType(), o.status(),
                             o.confirmedAt().atZone(zone).toLocalDate(), c.sales().salesValue(),
                             c.estimated().totalCost(), c.estimated().profit(), c.estimated().marginPercent(),

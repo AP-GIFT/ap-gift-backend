@@ -19,8 +19,23 @@ public class DeliveryCourierCostProvider implements CourierCostProvider {
     @Transactional(readOnly = true)
     public Optional<CourierCost> actualCourierCost(long orderId) {
         return deliveries.findByOrderId(orderId).filter(d -> d.getCourierCost() != null)
-                .map(d -> new CourierCost(d.getCourierCost(), d.getCourierName(),
-                        "Delivery record " + d.getOrderReference()
-                                + (d.getCourierName() == null ? "" : " (" + d.getCourierName() + ")")));
+                .map(DeliveryCourierCostProvider::cost);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Map<Long, CourierCost> actualCourierCosts(java.util.Collection<Long> orderIds) {
+        java.util.Map<Long, CourierCost> result = new java.util.HashMap<>();
+        if (orderIds == null || orderIds.isEmpty()) {
+            return result;
+        }
+        deliveries.findByOrderIdIn(orderIds).stream().filter(d -> d.getCourierCost() != null)
+                .forEach(d -> result.put(d.getOrderId(), cost(d)));
+        return result;
+    }
+
+    private static CourierCost cost(com.apgift.delivery.record.Delivery d) {
+        return new CourierCost(d.getCourierCost(), d.getCourierName(), "Delivery record " + d.getOrderReference()
+                + (d.getCourierName() == null ? "" : " (" + d.getCourierName() + ")"));
     }
 }
