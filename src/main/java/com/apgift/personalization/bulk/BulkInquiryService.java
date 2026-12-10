@@ -10,6 +10,7 @@ import com.apgift.common.response.PageResponse;
 import com.apgift.common.util.BusinessTime;
 import com.apgift.common.util.Money;
 import com.apgift.personalization.bulk.BulkInquiryDtos.BulkInquiryRequest;
+import com.apgift.delivery.api.DeliveryValidationService;
 import com.apgift.personalization.bulk.BulkInquiryDtos.BulkInquiryRules;
 import com.apgift.personalization.bulk.BulkInquiryDtos.BulkInquiryView;
 import com.apgift.personalization.cart.Cart;
@@ -50,10 +51,11 @@ public class BulkInquiryService {
     private final BusinessTime businessTime;
     private final AuditLogService auditLog;
     private final Clock clock;
+    private final DeliveryValidationService delivery;
 
     public BulkInquiryService(BulkInquiryRepository inquiries, CartService carts, CartAccess access,
             CartFileService files, CatalogLookupService catalog, PersonalizationProperties properties,
-            BusinessTime businessTime, AuditLogService auditLog, Clock clock) {
+            BusinessTime businessTime, AuditLogService auditLog, Clock clock, DeliveryValidationService delivery) {
         this.inquiries = inquiries;
         this.carts = carts;
         this.access = access;
@@ -63,10 +65,13 @@ public class BulkInquiryService {
         this.businessTime = businessTime;
         this.auditLog = auditLog;
         this.clock = clock;
+        this.delivery = delivery;
     }
 
     public BulkInquiryRules rules() {
-        return new BulkInquiryRules(properties.bulkMinQuantity(), earliestDate(), properties.minLeadWorkingDays());
+        boolean sundays = delivery.sundayDeliveries();
+        return new BulkInquiryRules(properties.bulkMinQuantity(), earliestDate(sundays),
+                properties.minLeadWorkingDays(), sundays);
     }
 
     @Transactional
@@ -201,27 +206,30 @@ public class BulkInquiryService {
             throw new BusinessRuleException("BULK_QUANTITY_TOO_LOW",
                     "Bulk inquiries start at " + properties.bulkMinQuantity() + " items.");
         }
-        if (inquiry.getPreferredDate().isBefore(earliestDate())
-                || inquiry.getPreferredDate().getDayOfWeek() == DayOfWeek.SUNDAY) {
+        boolean sundays = delivery.sundayDeliveries();
+        if (inquiry.getPreferredDate().isBefore(earliestDate(sundays))
+                || (!sundays && inquiry.getPreferredDate().getDayOfWeek() == DayOfWeek.SUNDAY)) {
             throw new BusinessRuleException("INVALID_PREFERRED_DATE", "Choose a date at least "
-                    + properties.minLeadWorkingDays() + " working days ahead. Sundays are unavailable.");
+                    + properties.minLeadWorkingDays() + " working days ahead."
+                    + (sundays ? "" : " Sundays are unavailable."));
         }
     }
 
     /**
-     * Earliest preferred date: the given number of working days after today, Sundays excluded. Public holidays and
-     * owner-blocked dates are Module 8's delivery calendar; the owner confirms feasibility on review.
+     * Earliest preferred date: the given number of working days after today, Sundays excluded unless the owner has
+     * turned Sunday deliveries on (Module 8 setting). Public holidays and owner-blocked dates are Module 8's delivery
+     * calendar; the owner confirms feasibility on review.
      */
-    LocalDate earliestDate() {
+    LocalDate earliestDate(boolean sundayDeliveries) {
         LocalDate date = businessTime.today();
         int counted = 0;
         while (counted < properties.minLeadWorkingDays()) {
             date = date.plusDays(1);
-            if (date.getDayOfWeek() != DayOfWeek.SUNDAY) {
+            if (sundayDeliveries || date.getDayOfWeek() != DayOfWeek.SUNDAY) {
                 counted++;
             }
         }
-        while (date.getDayOfWeek() == DayOfWeek.SUNDAY) {
+        while (!sundayDeliveries && date.getDayOfWeek() == DayOfWeek.SUNDAY) {
             date = date.plusDays(1);
         }
         return date;

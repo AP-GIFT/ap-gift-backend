@@ -9,8 +9,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * The single delivery settings row (id 1). Sundays and public holidays are always unavailable (business rule), so
- * they are not settings.
+ * The single delivery settings row (id 1). Saturdays, Sundays and public holidays (owner-entered calendar dates) are
+ * each switchable; Sundays and public holidays are off by default. Shop-closure dates are never deliverable.
  */
 @Entity
 @Table(name = "delivery_settings")
@@ -27,6 +27,12 @@ public class DeliverySettings extends AuditableEntity {
     @Column(name = "saturday_deliveries", nullable = false)
     private boolean saturdayDeliveries;
 
+    @Column(name = "sunday_deliveries", nullable = false)
+    private boolean sundayDeliveries;
+
+    @Column(name = "public_holiday_deliveries", nullable = false)
+    private boolean publicHolidayDeliveries;
+
     @Column(name = "booking_horizon_days", nullable = false)
     private int bookingHorizonDays;
 
@@ -36,10 +42,12 @@ public class DeliverySettings extends AuditableEntity {
     protected DeliverySettings() {
     }
 
-    public void update(int minLeadWorkingDays, boolean saturdayDeliveries, int bookingHorizonDays,
-            List<String> nearbyOnlyCategorySlugs) {
+    public void update(int minLeadWorkingDays, boolean saturdayDeliveries, boolean sundayDeliveries,
+            boolean publicHolidayDeliveries, int bookingHorizonDays, List<String> nearbyOnlyCategorySlugs) {
         this.minLeadWorkingDays = minLeadWorkingDays;
         this.saturdayDeliveries = saturdayDeliveries;
+        this.sundayDeliveries = sundayDeliveries;
+        this.publicHolidayDeliveries = publicHolidayDeliveries;
         this.bookingHorizonDays = bookingHorizonDays;
         this.nearbyOnlyCategorySlugs = String.join(",", nearbyOnlyCategorySlugs);
     }
@@ -50,6 +58,14 @@ public class DeliverySettings extends AuditableEntity {
 
     public boolean isSaturdayDeliveries() {
         return saturdayDeliveries;
+    }
+
+    public boolean isSundayDeliveries() {
+        return sundayDeliveries;
+    }
+
+    public boolean isPublicHolidayDeliveries() {
+        return publicHolidayDeliveries;
     }
 
     public int getBookingHorizonDays() {

@@ -8,9 +8,9 @@ public enum DayStatus {
     AVAILABLE("Available"),
     PAST("Date has passed"),
     ORDER_DATE("Today: same-day delivery is not available"),
-    SUNDAY("Sunday: no deliveries"),
+    SUNDAY("Sunday: no deliveries"), // only when Sunday deliveries are off
     SATURDAY_CLOSED("Saturday deliveries are turned off"),
-    PUBLIC_HOLIDAY("Public holiday: no deliveries"),
+    PUBLIC_HOLIDAY("Public holiday: no deliveries"), // only when public-holiday deliveries are off
     BLOCKED("Blocked by the shop"),
     LEAD_TIME("Within the minimum preparation time"),
     BEYOND_HORIZON("Too far ahead to book");

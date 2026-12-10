@@ -143,6 +143,8 @@ class DesignAndInquiryIntegrationTest {
     @Test
     void bulkInquiryDraftsNeedLoginToSubmit() throws Exception {
         long category = categories.findBySlug("teddy-bears").orElseThrow().getId();
+        mockMvc.perform(guest(get("/api/v1/bulk-inquiries/rules"), null)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.sundayDeliveries").value(false));
         LocalDate date = LocalDate.now(ZoneId.of("Asia/Colombo")).plusDays(10);
         if (date.getDayOfWeek() == DayOfWeek.SUNDAY) {
             date = date.plusDays(1);

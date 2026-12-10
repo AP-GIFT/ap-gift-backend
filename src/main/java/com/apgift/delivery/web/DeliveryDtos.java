@@ -25,8 +25,10 @@ public final class DeliveryDtos {
 
     // Public availability (C07)
 
-    public record CalendarRules(int minLeadWorkingDays, boolean saturdayDeliveries, boolean sundaysUnavailable,
-            boolean publicHolidaysUnavailable, int bookingHorizonDays, LocalDate lastBookableDate) {
+    /** {@code sundaysUnavailable}/{@code publicHolidaysUnavailable} are kept for older clients (= !the setting). */
+    public record CalendarRules(int minLeadWorkingDays, boolean saturdayDeliveries, boolean sundayDeliveries,
+            boolean publicHolidayDeliveries, boolean sundaysUnavailable, boolean publicHolidaysUnavailable,
+            int bookingHorizonDays, LocalDate lastBookableDate) {
     }
 
     /** Destination check for the chosen area; eligible is null when no area was given. */
@@ -46,9 +48,11 @@ public final class DeliveryDtos {
 
     // Owner settings (A14)
 
+    /** {@code sundaysUnavailable}/{@code publicHolidaysUnavailable} are kept for older clients (= !the setting). */
     public record DeliverySettingsResponse(int minLeadWorkingDays, boolean saturdayDeliveries,
-            int bookingHorizonDays, List<String> nearbyOnlyCategorySlugs, boolean sundaysUnavailable,
-            boolean publicHolidaysUnavailable, long version, Instant updatedAt, String updatedBy,
+            boolean sundayDeliveries, boolean publicHolidayDeliveries, int bookingHorizonDays,
+            List<String> nearbyOnlyCategorySlugs, boolean sundaysUnavailable, boolean publicHolidaysUnavailable,
+            long version, Instant updatedAt, String updatedBy,
             List<AreaResponse> areas, List<BlockedDateResponse> blockedDates, List<String> warnings) {
     }
 
@@ -56,6 +60,8 @@ public final class DeliveryDtos {
     public record DeliverySettingsPatch(
             @Min(1) @Max(30) Integer minLeadWorkingDays,
             Boolean saturdayDeliveries,
+            Boolean sundayDeliveries,
+            Boolean publicHolidayDeliveries,
             @Min(14) @Max(365) Integer bookingHorizonDays,
             @Size(max = 20) List<@NotBlank @Pattern(regexp = "^[a-z0-9]+(-[a-z0-9]+)*$",
                     message = "must be a category slug") String> nearbyOnlyCategorySlugs,

@@ -84,4 +84,56 @@ class DeliveryCalendarTest {
     void leadTimeIsAtLeastOneWorkingDay() {
         assertThat(calendar(true).earliestDate(0)).isEqualTo(LocalDate.of(2026, 12, 2));
     }
+
+    // Owner-configurable Sundays and public holidays
+
+    private static DeliveryCalendar calendar(boolean saturdays, boolean sundays, boolean holidays) {
+        return new DeliveryCalendar(TUE_1, saturdays, sundays, holidays, CLOSURES, 90);
+    }
+
+    @Test
+    void sundaysAndHolidaysAreClosedByDefault() {
+        DeliveryCalendar defaults = calendar(true);
+        assertThat(defaults.sundayDeliveries()).isFalse();
+        assertThat(defaults.publicHolidayDeliveries()).isFalse();
+        assertThat(defaults).isEqualTo(calendar(true, false, false));
+    }
+
+    @Test
+    void sundayDeliveriesOnMakesSundaysWorkingDays() {
+        DeliveryCalendar c = calendar(true, true, false);
+        assertThat(c.status(LocalDate.of(2026, 12, 6), 3)).isEqualTo(DayStatus.AVAILABLE);
+        assertThat(c.confirmedStatus(LocalDate.of(2026, 12, 6))).isEqualTo(DayStatus.AVAILABLE);
+        assertThat(c.status(LocalDate.of(2026, 12, 4), 3)).isEqualTo(DayStatus.PUBLIC_HOLIDAY);
+        // 5 working days: 2, 3, 5, 6, 8 (4 holiday, 7 blocked).
+        assertThat(c.earliestDate(5)).isEqualTo(LocalDate.of(2026, 12, 8));
+    }
+
+    @Test
+    void publicHolidayDeliveriesOnOpensHolidayDatesOnly() {
+        DeliveryCalendar c = calendar(true, false, true);
+        // 3 working days: 2, 3, 4 (holiday now open).
+        assertThat(c.earliestDate(3)).isEqualTo(LocalDate.of(2026, 12, 4));
+        assertThat(c.status(LocalDate.of(2026, 12, 4), 3)).isEqualTo(DayStatus.AVAILABLE);
+        assertThat(c.status(LocalDate.of(2026, 12, 6), 3)).isEqualTo(DayStatus.SUNDAY);
+    }
+
+    @Test
+    void blockedDatesStayClosedWhateverTheDaySettings() {
+        DeliveryCalendar allOpen = calendar(true, true, true);
+        assertThat(allOpen.status(LocalDate.of(2026, 12, 7), 3)).isEqualTo(DayStatus.BLOCKED);
+        assertThat(allOpen.confirmedStatus(LocalDate.of(2026, 12, 7))).isEqualTo(DayStatus.BLOCKED);
+        DeliveryCalendar blockedSunday = new DeliveryCalendar(TUE_1, true, true, true,
+                Map.of(LocalDate.of(2026, 12, 13), BlockedDateType.SHOP_CLOSURE), 90);
+        assertThat(blockedSunday.status(LocalDate.of(2026, 12, 13), 3)).isEqualTo(DayStatus.BLOCKED);
+        assertThat(calendar(true).withAllWeekdaysAndHolidaysOpen().confirmedStatus(LocalDate.of(2026, 12, 7)))
+                .isEqualTo(DayStatus.BLOCKED);
+    }
+
+    @Test
+    void saturdaySettingStillAppliesWhenSundaysAndHolidaysAreOn() {
+        DeliveryCalendar c = calendar(false, true, true);
+        assertThat(c.status(LocalDate.of(2026, 12, 5), 3)).isEqualTo(DayStatus.SATURDAY_CLOSED);
+        assertThat(c.status(LocalDate.of(2026, 12, 6), 3)).isEqualTo(DayStatus.AVAILABLE);
+    }
 }

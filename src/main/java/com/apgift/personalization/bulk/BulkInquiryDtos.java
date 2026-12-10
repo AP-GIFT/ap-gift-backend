@@ -32,6 +32,8 @@ public final class BulkInquiryDtos {
             FileRef referenceImage, Instant submittedAt, Instant updatedAt) {
     }
 
-    public record BulkInquiryRules(int minimumQuantity, LocalDate earliestPreferredDate, int minLeadWorkingDays) {
+    /** {@code sundayDeliveries} mirrors the Module 8 owner setting (Sundays selectable when true). */
+    public record BulkInquiryRules(int minimumQuantity, LocalDate earliestPreferredDate, int minLeadWorkingDays,
+            boolean sundayDeliveries) {
     }
 }
