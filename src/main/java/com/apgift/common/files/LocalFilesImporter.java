@@ -48,23 +48,30 @@ public class LocalFilesImporter {
         }
     }
 
+    private record Missing(String storageKey, String purpose, String publicId, String createdAt) {
+    }
+
     /** What an import did. */
     public record Result(int copied, int notHere) {
     }
 
     /** Copies every missing file that exists locally. */
     public Result importMissing() {
-        List<String> missing = jdbc.queryForList("""
-                select f.storage_key from stored_files f
+        List<Missing> missing = jdbc.query("""
+                select f.storage_key, f.purpose, f.public_id, f.created_at from stored_files f
                 where f.deleted_at is null
                   and not exists (select 1 from stored_file_contents c where c.storage_key = f.storage_key)
                 order by f.id
-                """, String.class);
+                """, (rs, i) -> new Missing(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)));
         int copied = 0;
         int notHere = 0;
-        for (String key : missing) {
+        for (Missing m : missing) {
+            String key = m.storageKey();
             if (!local.exists(key)) {
                 notHere++;
+                log.info("Uploaded file {} ({}, uploaded {}) is not on this computer; it will be shared when the "
+                        + "computer that uploaded it starts this version of the backend.", m.publicId(), m.purpose(),
+                        m.createdAt());
                 continue;
             }
             try (InputStream in = local.read(key)) {
