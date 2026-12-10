@@ -242,6 +242,10 @@ public class OrderLifecycleService {
         if (to == OrderStatus.READY_FOR_DISPATCH || OrderStatus.LEFT_SHOP.contains(to)) {
             requireApprovedDesigns(o);
         }
+        if (OrderStatus.LEFT_SHOP.contains(to) && !OrderStatus.LEFT_SHOP.contains(o.getStatus())
+                && PaymentMethod.STRIPE.name().equals(o.getPaymentMethod())) {
+            obligations.requireStripePaidForDispatch(o.getId());
+        }
         Instant now = time.now();
         OrderStatus from = o.getStatus();
         if (OrderStatus.LEFT_SHOP.contains(to) && o.isStockReserved() && !o.isStockIssued()) {

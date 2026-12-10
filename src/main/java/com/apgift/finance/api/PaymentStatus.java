@@ -7,7 +7,7 @@ package com.apgift.finance.api;
  *   <li>{@code NOT_DUE}: no obligation yet (custom order before quotation acceptance, or order not confirmed).</li>
  *   <li>{@code PENDING}: payment due, nothing verified or awaiting review.</li>
  *   <li>{@code AWAITING_VERIFICATION}: a bank receipt was submitted; it does NOT mean paid.</li>
- *   <li>{@code PARTIALLY_PAID}, {@code PAID}: from owner-verified payments only.</li>
+ *   <li>{@code PARTIALLY_PAID}, {@code PAID}: derived from the payment ledger.</li>
  *   <li>{@code CANCELLED}: the order was cancelled before any payment was verified.</li>
  * </ul>
  */

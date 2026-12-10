@@ -15,7 +15,7 @@ public class PaymentMethodValidator {
         this.settings = settings;
     }
 
-    /** Parses a client-supplied code. Anything but COD or BANK_TRANSFER (for example CARD) is refused. */
+    /** Parses a client-supplied payment method code. */
     public PaymentMethod parse(String code) {
         if (code == null || code.isBlank()) {
             throw new BusinessRuleException("PAYMENT_METHOD_REQUIRED", "Choose a payment method.");
@@ -24,7 +24,7 @@ public class PaymentMethodValidator {
             return PaymentMethod.valueOf(code.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
             throw new BusinessRuleException("PAYMENT_METHOD_NOT_SUPPORTED",
-                    "Only Cash on Delivery and Bank Transfer are accepted.");
+                    "Choose one of the payment methods shown at checkout.");
         }
     }
 

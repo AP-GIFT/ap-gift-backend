@@ -166,7 +166,8 @@ public class CustomerPaymentAdminService {
         boolean open = o.getStatus() != PaymentStatus.CANCELLED;
         boolean owing = open && s.outstanding().signum() > 0;
         return new OrderPaymentDetail(order.reference(), order.status(), order.customerName(), s, payments, refunds,
-                proofService.listForOwner(order.orderId()), recording.transactionsForOrder(order.orderId()), owing,
+                proofService.listForOwner(order.orderId()), recording.transactionsForOrder(order.orderId()),
+                owing && o.getPaymentMethod() != PaymentMethod.STRIPE,
                 owing && o.getPaymentMethod() == PaymentMethod.COD, s.amountPaid().signum() > 0);
     }
 

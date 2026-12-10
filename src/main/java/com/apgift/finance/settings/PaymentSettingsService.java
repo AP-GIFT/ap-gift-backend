@@ -4,6 +4,7 @@ import com.apgift.common.audit.AuditLogService;
 import com.apgift.common.exception.BusinessRuleException;
 import com.apgift.common.exception.ConflictException;
 import com.apgift.finance.api.PaymentMethod;
+import com.apgift.finance.stripe.StripeSandbox;
 import com.apgift.finance.web.PaymentDtos.BankDetails;
 import com.apgift.finance.web.PaymentDtos.MethodSetting;
 import com.apgift.finance.web.PaymentDtos.PaymentMethodResponse;
@@ -28,10 +29,12 @@ public class PaymentSettingsService {
 
     private final PaymentSettingsRepository settings;
     private final AuditLogService audit;
+    private final StripeSandbox stripe;
 
-    public PaymentSettingsService(PaymentSettingsRepository settings, AuditLogService audit) {
+    public PaymentSettingsService(PaymentSettingsRepository settings, AuditLogService audit, StripeSandbox stripe) {
         this.settings = settings;
         this.audit = audit;
+        this.stripe = stripe;
     }
 
     /** Enabled methods for checkout, in display order. Never includes bank account details. */
@@ -95,10 +98,11 @@ public class PaymentSettingsService {
         return toResponse(s);
     }
 
-    private static boolean isEnabled(PaymentSettings s, PaymentMethod m) {
+    private boolean isEnabled(PaymentSettings s, PaymentMethod m) {
         return switch (m) {
             case COD -> s.isCodEnabled();
             case BANK_TRANSFER -> s.isBankTransferEnabled() && s.hasCompleteBankDetails();
+            case STRIPE -> stripe.enabled();
         };
     }
 
@@ -110,18 +114,22 @@ public class PaymentSettingsService {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    private static PaymentSettingsResponse toResponse(PaymentSettings s) {
-        List<MethodSetting> methods = List.of(
+    private PaymentSettingsResponse toResponse(PaymentSettings s) {
+        List<MethodSetting> methods = new ArrayList<>(List.of(
                 new MethodSetting(PaymentMethod.COD, PaymentMethod.COD.displayName(),
                         "Customers pay when their order is delivered.", s.isCodEnabled()),
                 new MethodSetting(PaymentMethod.BANK_TRANSFER, PaymentMethod.BANK_TRANSFER.displayName(),
-                        "AP Gift reviews transfer proofs manually.", s.isBankTransferEnabled()));
+                        "AP Gift reviews transfer proofs manually.", s.isBankTransferEnabled())));
+        if (stripe.enabled()) {
+            methods.add(new MethodSetting(PaymentMethod.STRIPE, PaymentMethod.STRIPE.displayName(),
+                    "Test cards are processed in the Stripe sandbox.", true));
+        }
         List<String> warnings = new ArrayList<>();
         if (!s.hasCompleteBankDetails()) {
             warnings.add("Bank Transfer is unavailable until the approved bank account details are entered.");
         }
         if (!s.isCodEnabled()) {
-            warnings.add("Cash on Delivery is off: customers can only pay by bank transfer.");
+            warnings.add("Cash on Delivery is disabled.");
         }
         return new PaymentSettingsResponse(methods, toBankDetails(s), true, s.getVersion(), s.getUpdatedAt(),
                 s.getUpdatedBy(), warnings);

@@ -45,3 +45,6 @@ uploads/
 var/
 *.dump
 *.dump.part
+
+# Local implementation plans
+*[Pp][Ll][Aa][Nn]*.md

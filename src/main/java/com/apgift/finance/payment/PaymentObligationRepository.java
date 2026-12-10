@@ -34,6 +34,10 @@ public interface PaymentObligationRepository extends JpaRepository<PaymentObliga
     Optional<PaymentObligation> lockByOrderId(Long orderId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from PaymentObligation o where o.orderReference = :reference")
+    Optional<PaymentObligation> lockByOrderReference(String reference);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from PaymentObligation o where o.id = :id")
     Optional<PaymentObligation> lockById(Long id);
 }
