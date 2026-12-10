@@ -24,6 +24,8 @@ public interface OrderRepository extends JpaRepository<CustomerOrder, Long>, Jpa
     @Query("select o from CustomerOrder o where o.reference = :reference")
     Optional<CustomerOrder> lockByReference(String reference);
 
+    long countByOrderTypeAndStatusIn(OrderType orderType, java.util.Collection<OrderStatus> statuses);
+
     long countByPlacedAtGreaterThanEqualAndPlacedAtLessThan(Instant from, Instant to);
 
     List<CustomerOrder> findByOrderByPlacedAtDesc(Pageable pageable);

@@ -18,9 +18,18 @@ public final class OrderContracts {
      * @param confirmedDeliveryDate the date the owner confirmed (validated with Module 8 confirmed-date rules)
      * @param quotationReference    Module 5 quotation reference, stored on the order
      * @param extraPreparationDays  outsourced job lead time for the delivery check, 0 if none
+     * @param stockLines            catalog variants and quantities of the accepted quotation (substitutions and
+     *                              changed quantities included); null reserves the order's own items
      */
     public record AcceptedQuotation(String orderReference, BigDecimal acceptedTotal, LocalDate confirmedDeliveryDate,
-            String quotationReference, int extraPreparationDays) {
+            String quotationReference, int extraPreparationDays,
+            List<com.apgift.inventory.api.InventoryReservationService.StockLine> stockLines) {
+
+        public AcceptedQuotation(String orderReference, BigDecimal acceptedTotal, LocalDate confirmedDeliveryDate,
+                String quotationReference, int extraPreparationDays) {
+            this(orderReference, acceptedTotal, confirmedDeliveryDate, quotationReference, extraPreparationDays,
+                    null);
+        }
     }
 
     /** Delivery events from Module 8 Part B. DISPATCHED issues stock; DELIVERED completes the order. */

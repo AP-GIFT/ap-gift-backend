@@ -37,6 +37,13 @@ public class OrderQueryService {
         return orders.findById(orderId).map(OrderQueryService::summary);
     }
 
+    /** Module 5 dashboard: custom requests the owner still has to review or quote (SUBMITTED or UNDER_REVIEW). */
+    @Transactional(readOnly = true)
+    public long countCustomRequestsAwaitingReview() {
+        return orders.countByOrderTypeAndStatusIn(com.apgift.orders.order.OrderType.CUSTOM,
+                java.util.List.of(com.apgift.orders.order.OrderStatus.SUBMITTED, com.apgift.orders.order.OrderStatus.UNDER_REVIEW));
+    }
+
     /** True when the order belongs to the customer (customer-facing checks in other modules). */
     @Transactional(readOnly = true)
     public boolean isOwnedBy(String reference, long customerId) {

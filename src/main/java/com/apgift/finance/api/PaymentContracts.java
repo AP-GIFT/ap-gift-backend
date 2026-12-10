@@ -58,7 +58,34 @@ public final class PaymentContracts {
             String reference, UUID proofId, String idempotencyKey, String notes) {
     }
 
+    /**
+     * Ledger row for the owner. kind PAYMENT or REFUND; channel DIRECT or COURIER_REMITTANCE (COD collected and paid
+     * over by a courier, courierFee = fee the courier deducted). notes carries the refund reason.
+     */
     public record TransactionView(long id, String kind, PaymentMethod method, BigDecimal amount, LocalDate receivedOn,
-            String reference, UUID proofId, Instant recordedAt) {
+            String reference, UUID proofId, Instant recordedAt, String channel, String courierName,
+            BigDecimal courierFee, String notes) {
+    }
+
+    /**
+     * Owner verifies a submitted bank receipt. amount defaults to the amount the customer reported; the owner enters
+     * the amount actually seen in the bank account when it differs.
+     */
+    public record VerifyProofCommand(BigDecimal amount, LocalDate receivedOn, String idempotencyKey, String notes) {
+    }
+
+    /**
+     * Cash on Delivery collected by a courier and remitted to the shop.
+     *
+     * @param amountCollected gross amount the customer paid the courier (counts against the amount due)
+     * @param courierFee      fee the courier kept from the remittance, if any (not a customer payment)
+     */
+    public record RemittanceCommand(long orderId, BigDecimal amountCollected, BigDecimal courierFee,
+            String courierName, LocalDate receivedOn, String reference, String idempotencyKey, String notes) {
+    }
+
+    /** Money given back to the customer, recorded manually by the owner after it was paid. Reason is required. */
+    public record RefundCommand(long orderId, PaymentMethod method, BigDecimal amount, LocalDate refundedOn,
+            String reference, String reason, String idempotencyKey) {
     }
 }

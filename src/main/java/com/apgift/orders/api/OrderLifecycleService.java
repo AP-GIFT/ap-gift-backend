@@ -169,7 +169,9 @@ public class OrderLifecycleService {
         if (total == null || total.signum() <= 0) {
             throw new BusinessRuleException("INVALID_TOTAL", "The accepted total must be greater than zero.");
         }
-        List<Long> variantIds = stockLines(o).stream().map(StockLine::variantId).distinct().toList();
+        // Module 5 passes the accepted quotation's lines (substitutions included); otherwise the order's own items
+        List<StockLine> lines = accepted.stockLines() != null ? List.copyOf(accepted.stockLines()) : stockLines(o);
+        List<Long> variantIds = lines.stream().map(StockLine::variantId).distinct().toList();
         var quote = delivery.validateConfirmedDate(new DeliveryCheck(o.getDeliveryAreaId(),
                 o.getDeliveryAreaId() == null ? o.getDistrict() : null,
                 o.getDeliveryAreaId() == null ? o.getCity() : null, accepted.confirmedDeliveryDate(), variantIds,
@@ -181,7 +183,7 @@ public class OrderLifecycleService {
         Instant now = time.now();
         OrderStatus from = o.getStatus();
         o.confirm(now, quote.date(), total, accepted.quotationReference());
-        reserve(o);
+        reserve(o, lines);
         history.save(new OrderStatusHistory(o.getId(), from, OrderStatus.CONFIRMED,
                 "Quotation accepted. Order confirmed for delivery on " + quote.date() + ".", true, ActorType.CUSTOMER,
                 o.getCustomerId(), now));
@@ -293,8 +295,7 @@ public class OrderLifecycleService {
         history.save(new OrderStatusHistory(o.getId(), from, to, note, true, ActorType.SYSTEM, null, now));
     }
 
-    private void reserve(CustomerOrder o) {
-        List<StockLine> lines = stockLines(o);
+    private void reserve(CustomerOrder o, List<StockLine> lines) {
         if (lines.isEmpty()) {
             o.markStockReserved(false);
             return;

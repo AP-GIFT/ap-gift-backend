@@ -16,6 +16,12 @@ public interface PaymentProofRepository extends JpaRepository<PaymentProof, Long
 
     boolean existsByObligationIdAndStatus(Long obligationId, ProofStatus status);
 
+    List<PaymentProof> findByStatusOrderByCreatedAtAsc(ProofStatus status);
+
+    long countByStatus(ProofStatus status);
+
+    List<PaymentProof> findByObligationIdInAndStatus(java.util.Collection<Long> obligationIds, ProofStatus status);
+
     @Query("""
             select count(p) > 0 from PaymentProof p where p.obligationId = :obligationId
             and lower(p.transactionReference) = lower(:reference) and p.status <> com.apgift.finance.payment.ProofStatus.REJECTED

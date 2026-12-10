@@ -1,14 +1,22 @@
 package com.apgift.finance.payment;
 
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
-public interface PaymentObligationRepository extends JpaRepository<PaymentObligation, Long> {
+public interface PaymentObligationRepository extends JpaRepository<PaymentObligation, Long>,
+        JpaSpecificationExecutor<PaymentObligation> {
+
+    List<PaymentObligation> findByStatusNot(com.apgift.finance.api.PaymentStatus status);
+
+    List<PaymentObligation> findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(Instant from, Instant to);
+
 
     Optional<PaymentObligation> findByOrderId(Long orderId);
 
