@@ -1,5 +1,6 @@
 package com.apgift.finance.payment;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -14,4 +15,6 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
     List<PaymentTransaction> findByObligationIdIn(Collection<Long> obligationIds);
 
     boolean existsByObligationId(Long obligationId);
+
+    List<PaymentTransaction> findByReceivedOnBetween(LocalDate from, LocalDate to);
 }

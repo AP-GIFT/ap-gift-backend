@@ -9,12 +9,12 @@ import org.springframework.http.HttpStatus;
  * Defence in depth for money operations: even when a caller forgets the /admin route rule, only the signed-in OWNER
  * can verify, reject or record payments.
  */
-final class OwnerGuard {
+public final class OwnerGuard {
 
     private OwnerGuard() {
     }
 
-    static Actor requireOwner() {
+    public static Actor requireOwner() {
         Actor actor = AuditLogService.currentActor();
         if (actor.userId() == null || !"OWNER".equals(actor.role())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "OWNER_ONLY", "Only the shop owner can verify payments.");

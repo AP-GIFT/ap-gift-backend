@@ -154,8 +154,8 @@ public class PaymentObligationService {
     }
 
     /**
-     * Cancels the obligation when the order is cancelled. Refused once any payment is recorded: refunds are handled
-     * manually in Module 7 Part B.
+     * Cancels the obligation when the order is cancelled. Refused while any net payment remains: the owner records
+     * the refund first (Module 7 Part B), then the order can be cancelled.
      */
     @Transactional
     public PaymentSummary cancelForOrder(long orderId, String reason) {
@@ -163,9 +163,10 @@ public class PaymentObligationService {
         if (o.getStatus() == com.apgift.finance.api.PaymentStatus.CANCELLED) {
             return summarize(o);
         }
-        if (transactions.existsByObligationId(o.getId())) {
+        // Money already received must be refunded first (Module 7 Part B refunds); a fully refunded order can close.
+        if (OutstandingBalance.netPaid(transactions.findByObligationIdOrderByCreatedAtAsc(o.getId())).signum() > 0) {
             throw new ConflictException("PAYMENT_ALREADY_RECORDED",
-                    "Payments are already recorded for this order. Record a refund instead.");
+                    "Payments are already recorded for this order. Record the refund first, then cancel.");
         }
         o.cancel(reason == null || reason.isBlank() ? null : reason.trim());
         obligations.saveAndFlush(o);
@@ -185,7 +186,7 @@ public class PaymentObligationService {
         obligations.saveAndFlush(o);
     }
 
-    PaymentSummary summarize(PaymentObligation o) {
+    public PaymentSummary summarize(PaymentObligation o) {
         return summarize(o, transactions.findByObligationIdOrderByCreatedAtAsc(o.getId()));
     }
 

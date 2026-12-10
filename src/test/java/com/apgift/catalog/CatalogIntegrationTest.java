@@ -321,7 +321,10 @@ class CatalogIntegrationTest {
                 .andExpect(jsonPath("$.orders.status").value("AVAILABLE"))
                 .andExpect(jsonPath("$.orders.sourceModule").value("M4_ORDERS"))
                 .andExpect(jsonPath("$.orders.data.totalOrders").isNumber())
-                .andExpect(jsonPath("$.finance.status").value("UNAVAILABLE"))
+                // Module 7 Part B now feeds real sales and payment figures
+                .andExpect(jsonPath("$.finance.status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.finance.data.salesRevenue").isString())
+                .andExpect(jsonPath("$.finance.data.paymentsAwaitingVerification").isNumber())
                 .andExpect(jsonPath("$.deliveries.status").value("UNAVAILABLE"))
                 .andExpect(jsonPath("$.inventory.status").value("AVAILABLE"))
                 .andExpect(jsonPath("$.quotations.status").value("AVAILABLE"))

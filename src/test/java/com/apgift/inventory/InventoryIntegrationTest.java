@@ -182,8 +182,10 @@ class InventoryIntegrationTest {
                         .matchesPattern("AP-P-\\d{4}-\\d{4,}")))
                 .andExpect(jsonPath("$.totalCost").value("12901.00"))
                 .andExpect(jsonPath("$.receivingStatus").value("PENDING_RECEIPT"))
-                .andExpect(jsonPath("$.payment").doesNotExist())
-                .andExpect(jsonPath("$.financeConnected").value(false));
+                // Module 7 Part B provides the supplier payment figures
+                .andExpect(jsonPath("$.payment.status").value("NOT_PAID"))
+                .andExpect(jsonPath("$.payment.outstandingAmount").value("12901.00"))
+                .andExpect(jsonPath("$.financeConnected").value(true));
         long purchaseId = id(created, "$.id");
         long pinkItem = id(created, "$.items[0].id");
         long creamItem = id(created, "$.items[1].id");
@@ -223,7 +225,7 @@ class InventoryIntegrationTest {
         assertThat(costs.purchaseCost(purchaseId).orElseThrow().totalCost()).isEqualByComparingTo("12901.00");
         mockMvc.perform(bearer(get(API + "/suppliers/" + supplierId), owner)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.purchaseCount").value(1)).andExpect(jsonPath("$.totalPurchases").value("12901.00"))
-                .andExpect(jsonPath("$.outstandingBalance").doesNotExist());
+                .andExpect(jsonPath("$.outstandingBalance").value("12901.00"));
     }
 
     @Test
@@ -255,8 +257,8 @@ class InventoryIntegrationTest {
         receive(purchaseId, "after-cancel", "[{\"purchaseItemId\":1,\"acceptedQuantity\":1,\"damagedQuantity\":0,\"missingQuantity\":0}]")
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("PURCHASE_CANCELLED"));
         mockMvc.perform(bearer(get(API + "/purchases/summary"), owner)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.financeConnected").value(false))
-                .andExpect(jsonPath("$.outstandingSupplierPayments").doesNotExist());
+                .andExpect(jsonPath("$.financeConnected").value(true))
+                .andExpect(jsonPath("$.outstandingSupplierPayments").isString());
     }
 
     @Test

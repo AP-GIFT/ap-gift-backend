@@ -15,7 +15,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 /**
- * Immutable ledger row for money actually received (or, from Part B, refunded). Created only by an owner. The unique
+ * Immutable ledger row for money actually received or refunded. Created only by an owner. The unique
  * idempotency key and the unique proof id stop the same payment from being recorded twice.
  */
 @Entity
@@ -64,6 +64,16 @@ public class PaymentTransaction {
     @Column(name = "created_by", nullable = false, updatable = false, length = 100)
     private String createdBy;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, updatable = false, length = 30)
+    private PaymentChannel channel = PaymentChannel.DIRECT;
+
+    @Column(name = "courier_name", updatable = false, length = 100)
+    private String courierName;
+
+    @Column(name = "courier_fee", updatable = false, precision = 12, scale = 2)
+    private BigDecimal courierFee;
+
     protected PaymentTransaction() {
     }
 
@@ -82,6 +92,38 @@ public class PaymentTransaction {
         this.notes = notes;
         this.createdAt = createdAt;
         this.createdBy = String.valueOf(recordedBy);
+    }
+
+    /** Payment collected as Cash on Delivery by a courier and remitted to the shop (gross amount the customer paid). */
+    public static PaymentTransaction courierRemittance(Long obligationId, BigDecimal amount, LocalDate receivedOn,
+            String reference, String idempotencyKey, Long recordedBy, String notes, Instant createdAt,
+            String courierName, BigDecimal courierFee) {
+        PaymentTransaction t = new PaymentTransaction(obligationId, TransactionKind.PAYMENT, PaymentMethod.COD, amount,
+                receivedOn, reference, null, idempotencyKey, recordedBy, notes, createdAt);
+        t.channel = PaymentChannel.COURIER_REMITTANCE;
+        t.courierName = courierName;
+        t.courierFee = courierFee == null ? null : Money.of(courierFee);
+        return t;
+    }
+
+    public PaymentChannel getChannel() {
+        return channel;
+    }
+
+    public String getCourierName() {
+        return courierName;
+    }
+
+    public BigDecimal getCourierFee() {
+        return courierFee;
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+
+    public Long getRecordedBy() {
+        return recordedBy;
     }
 
     public Long getId() {
