@@ -53,9 +53,12 @@ app:
     default-low-stock-threshold: ${INVENTORY_DEFAULT_LOW_STOCK_THRESHOLD:3} # used when a variant first gets a stock record
   delivery: # Module 8: delivery settings live in the database; this only toggles labelled example data
     dev-fixtures: ${DELIVERY_DEV_FIXTURES:false} # never true in production
+  demo: # opt-in sample products, images, stock and delivery areas for local demos (see README "Demo data")
+    seed: ${DEMO_SEED:false} # false (default) | true | remove; refused with the prod profile
   personalization: # Module 3: carts, gift boxes, special requests, bulk inquiries, design approval
     guest-cart-ttl: ${GUEST_CART_TTL:30d} # idle time after which a guest cart cookie is no longer honoured
     cookie-secure: ${CART_COOKIE_SECURE:${REFRESH_COOKIE_SECURE:true}}
+    cookie-same-site: ${CART_COOKIE_SAMESITE:${REFRESH_COOKIE_SAMESITE:Lax}} # follows the refresh cookie unless set
     max-line-quantity: ${CART_MAX_LINE_QUANTITY:20}
     max-cart-items: ${CART_MAX_ITEMS:30}
     max-gift-box-units: ${GIFT_BOX_MAX_UNITS:12}

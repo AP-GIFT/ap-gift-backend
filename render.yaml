@@ -1,0 +1,42 @@
+# Render Blueprint (prepared only; nothing is created until someone applies it in the Render dashboard).
+# Secrets are marked sync:false so they are typed into the dashboard and never stored in Git.
+services:
+  - type: web
+    name: ap-gift-backend
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DB_URL            # Neon pooled host, jdbc:postgresql://ep-xxx-pooler.../neondb?sslmode=require
+        sync: false
+      - key: DB_DIRECT_URL     # Neon direct host (no -pooler), used only by Flyway
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: JWT_SECRET        # openssl rand -base64 48, different from every local value
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS   # https://<your-vercel-app>.vercel.app
+        sync: false
+      - key: FRONTEND_BASE_URL      # same https:// frontend address (password reset links)
+        sync: false
+      # Cookies: keep Lax when the frontend and API share one site (custom domain, or Vercel /api rewrite).
+      # Only for separate vercel.app + onrender.com addresses set None (guest cart and refresh cookies then
+      # depend on third-party cookies, which Safari blocks). See DEPLOYMENT.md.
+      - key: REFRESH_COOKIE_SAMESITE
+        value: Lax
+      - key: SMS_PROVIDER      # none until a real SMS gateway is approved and integrated
+        value: none
+      - key: EMAIL_PROVIDER
+        value: none
+      - key: OWNER_EMAIL       # one-time owner creation; remove OWNER_PASSWORD after the first start
+        sync: false
+      - key: OWNER_PASSWORD
+        sync: false
+      - key: OWNER_FULL_NAME
+        sync: false
+      - key: OWNER_PHONE
+        sync: false

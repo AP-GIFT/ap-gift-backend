@@ -93,7 +93,7 @@ public class CartAccess {
     }
 
     private ResponseCookie cookie(String value, Duration maxAge) {
-        return ResponseCookie.from(COOKIE, value).httpOnly(true).secure(properties.cookieSecure()).sameSite("Lax")
+        return ResponseCookie.from(COOKIE, value).httpOnly(true).secure(properties.cookieSecure()).sameSite(properties.cookieSameSite())
                 .path(ApiPaths.V1).maxAge(maxAge).build();
     }
 }

@@ -1,0 +1,29 @@
+# Production profile. Activate with SPRING_PROFILES_ACTIVE=prod on the hosting platform.
+# Every secret (DB_*, JWT_SECRET, OWNER_*) comes from the platform's environment variables, never from files.
+# ProductionSafetyCheck refuses to start this profile with development-only settings.
+spring:
+  datasource:
+    url: ${DB_URL} # required, no localhost default
+server:
+  forward-headers-strategy: native # Tomcat RemoteIpValve: trusts X-Forwarded-* only from private-network proxies (the host load balancer), so rate limits see the real client IP and the https scheme
+
+app:
+  security:
+    session:
+      cookie-secure: true # refresh cookie only over HTTPS
+  personalization:
+    cookie-secure: true # guest cart cookie only over HTTPS
+  delivery:
+    dev-fixtures: false
+  backup:
+    restore-enabled: false # restore stays off in production; restore into an isolated database instead
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    com.apgift: INFO

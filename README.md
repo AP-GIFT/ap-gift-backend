@@ -160,6 +160,18 @@ shop's 10 default categories, products, product_occasions, product_variants, pro
   `UNKNOWN`. Dashboard blocks from Modules 3 to 8 are `UNAVAILABLE` until they implement `DashboardSources`.
 - Other modules use `com.apgift.catalog.api.CatalogLookupService` (variant snapshots with current prices).
 
+## Demo data (optional, local demos only)
+Set `DEMO_SEED=true` in `.env` and start the backend once. It adds 15 sample products (teddy bears, soft toy, name,
+photo and couple mugs, ribbon bouquets, chocolates, ready gift boxes, photo frame, Christmas set, greeting card,
+plus a quotation-only custom cake and custom hamper) with prices in LKR, options, personalisation fields, original
+illustrated images (`src/main/resources/demo/images`, see `docs/ASSETS.md`) and opening stock, plus 4 delivery
+areas and 2 blocked dates. Everything goes through the normal catalog, upload, inventory and delivery services.
+Running it again skips anything that already exists. Then set `DEMO_SEED=false` (or delete the line).
+
+`DEMO_SEED=remove` archives the demo products (found by their demo images), deactivates the demo areas and deletes
+the demo blocked dates; past orders keep their history. The owner can also archive any product by hand.
+The `prod` profile never loads the seeder and refuses to start while `DEMO_SEED` is set.
+
 ## Project structure
 
 ```text
@@ -175,3 +187,44 @@ src/main/resources/
 ```
 
 Team conventions: [docs/CONVENTIONS.md](docs/CONVENTIONS.md). Instructions for AI coding assistants: [AGENTS.md](AGENTS.md).
+
+## Final integration (all eight modules, 2026-12-10)
+
+All modules (accounts, catalog, cart/personalization, orders, quotations/outsourced jobs, inventory/purchasing,
+finance, delivery/tracking/reports) are integrated in `dev`. Integration details live in `../project-docs/`
+(`INTEGRATION_CONTRACTS.md`, `DEVELOPMENT_PROGRESS.md`, `DECISIONS.md`, `WINDOWS_SETUP.md`, `DEPLOYMENT.md`,
+`DATABASE_MIGRATIONS.md`, `MANUAL_TEST_CHECKLIST.md`).
+
+### API documentation
+
+- Live Swagger UI (dev profile only): http://localhost:8080/swagger-ui/index.html
+- Snapshot of the OpenAPI document: [`docs/openapi.json`](docs/openapi.json) (regenerate with the backend running:
+  `curl http://localhost:8080/v3/api-docs -o docs/openapi.json`). Swagger and `/v3/api-docs` are disabled in `prod`.
+
+### Full test suite on Windows (isolated local PostgreSQL only)
+
+Integration tests run only when `TEST_DB_URL` points to `localhost`/`127.0.0.1`; they never touch Neon.
+
+```powershell
+# once, in psql as an admin user
+#   CREATE USER apgift_test WITH PASSWORD 'apgift_test' CREATEDB;
+#   CREATE DATABASE apgift_test OWNER apgift_test;
+$env:TEST_DB_URL = "jdbc:postgresql://localhost:5432/apgift_test"
+$env:TEST_DB_USERNAME = "apgift_test"
+$env:TEST_DB_PASSWORD = "apgift_test"
+$env:DB_URL = $env:TEST_DB_URL; $env:DB_USERNAME = "apgift_test"; $env:DB_PASSWORD = "apgift_test"
+.\mvnw.cmd clean package          # compiles, runs all tests, builds target\ap-gift-backend-0.1.0-SNAPSHOT.jar
+```
+
+The surefire configuration in `pom.xml` keeps database connections under PostgreSQL's default `max_connections`
+(100). `BackupRestoreIntegrationTest` needs `pg_dump`/`pg_restore` on the `PATH` (or `BACKUP_PG_DUMP_PATH`).
+`StandardOrderSystemWorkflowIntegrationTest` runs one order through all eight modules over HTTP.
+
+### Production profile
+
+`SPRING_PROFILES_ACTIVE=prod` (set in the `Dockerfile` and `render.yaml`) uses `application-prod.yml`: Swagger off,
+Secure cookies, no development fixtures, restore off, forwarded headers trusted only from the host's private proxy.
+`ProductionSafetyCheck` stops start-up if the prod profile is combined with dev settings (dev profile, Swagger,
+insecure cookies, `DELIVERY_DEV_FIXTURES=true`, `dev-log` messaging, a localhost or `*` CORS origin, a localhost
+database, or a non-https `FRONTEND_BASE_URL`). Deployment files are prepared only: `Dockerfile`, `.dockerignore`,
+`render.yaml`. Nothing has been deployed. See `../project-docs/DEPLOYMENT.md`.

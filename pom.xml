@@ -92,6 +92,20 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+            <plugin>
+                <!-- Integration tests start several cached Spring contexts against one local PostgreSQL.
+                     Small pools and a bounded context cache keep the suite under the default
+                     max_connections (100) of a local PostgreSQL install. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <spring.test.context.cache.maxSize>6</spring.test.context.cache.maxSize>
+                        <spring.datasource.hikari.maximum-pool-size>3</spring.datasource.hikari.maximum-pool-size>
+                        <spring.datasource.hikari.minimum-idle>1</spring.datasource.hikari.minimum-idle>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 </project>
