@@ -312,15 +312,22 @@ public class CheckoutService {
                 a.district().trim(), blankToNull(a.postalCode()), instructions);
     }
 
+    /**
+     * The delivery area always comes from the delivery address (new or saved): a town-specific area for the address
+     * town first, then a district-wide area. The area id the client sends is only a consistency check, so a customer
+     * can never combine one address with another area's charge or rules.
+     */
     private DeliveryQuote validateDelivery(CheckoutRequest request, AddressSnapshot address, List<Long> variantIds,
             List<Long> productIds, boolean requestOnly) {
-        Long areaId = request.delivery().areaId();
-        DeliveryCheck check = new DeliveryCheck(areaId, areaId == null ? address.district() : null,
-                areaId == null ? address.city() : null, request.delivery().date(), variantIds, productIds, 0);
+        DeliveryCheck check = new DeliveryCheck(null, address.district(), address.city(), request.delivery().date(),
+                variantIds, productIds, 0);
         DeliveryQuote quote = delivery.validateRequestedDate(check);
-        if (quote.area() != null && !sameText(quote.area().district(), address.district())) {
+        Long requestedAreaId = request.delivery().areaId();
+        if (quote.area() == null || !sameText(quote.area().district(), address.district())
+                || (requestedAreaId != null && !requestedAreaId.equals(quote.area().id()))) {
             throw new BusinessRuleException("DELIVERY_AREA_ADDRESS_MISMATCH",
-                    "The delivery area does not match the delivery address district.");
+                    "The delivery area does not match the delivery address. Review the delivery charge and date "
+                            + "for this address, then try again.");
         }
         if (!requestOnly) {
             // a standard order's date is confirmed at checkout: the owner-side rules must hold too

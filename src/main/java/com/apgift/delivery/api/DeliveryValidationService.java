@@ -103,8 +103,13 @@ public class DeliveryValidationService {
         if (district == null || district.isBlank()) {
             return Optional.empty();
         }
-        return areas.findActiveMatches(district.trim(), town == null ? "" : town.trim()).stream().findFirst()
-                .map(DeliveryValidationService::view);
+        return areas.findActiveMatches(normalizePlace(district), town == null ? "" : normalizePlace(town)).stream()
+                .findFirst().map(DeliveryValidationService::view);
+    }
+
+    /** Trims and collapses inner whitespace so "  Kurunegala  town " matches "Kurunegala town". */
+    static String normalizePlace(String value) {
+        return value.trim().replaceAll("\\s+", " ");
     }
 
     public List<AreaView> activeAreas() {
@@ -168,7 +173,7 @@ public class DeliveryValidationService {
                             "We do not deliver to the selected area. Choose another delivery area."));
         } else if (check.district() != null && !check.district().isBlank()) {
             area = matchArea(check.district(), check.town()).orElseThrow(() -> new BusinessRuleException(
-                    "DELIVERY_DESTINATION_NOT_ELIGIBLE", "We do not deliver to this address yet."));
+                    "DELIVERY_DESTINATION_NOT_ELIGIBLE", destinationMessage(check.district(), check.town())));
         } else {
             throw new BusinessRuleException("DELIVERY_AREA_REQUIRED", "Choose a delivery area.");
         }
@@ -177,6 +182,12 @@ public class DeliveryValidationService {
                     "Customized cakes are delivered only to approved nearby areas. Choose a nearby area.");
         }
         return area;
+    }
+
+    private static String destinationMessage(String district, String town) {
+        String place = town == null || town.isBlank() ? normalizePlace(district)
+                : normalizePlace(town) + ", " + normalizePlace(district);
+        return "Delivery is not available to " + place + " yet. Choose another delivery address or contact the shop.";
     }
 
     /**

@@ -13,9 +13,9 @@ public interface DeliveryAreaRepository extends JpaRepository<DeliveryArea, Long
 
     @Query("""
             select a from DeliveryArea a
-            where a.active = true and lower(a.district) = lower(:district)
-              and (a.town is null or lower(a.town) = lower(:town))
-            order by case when a.town is null then 1 else 0 end, a.id
+            where a.active = true and lower(trim(a.district)) = lower(:district)
+              and (a.town is null or trim(a.town) = '' or lower(trim(a.town)) = lower(:town))
+            order by case when a.town is null or trim(a.town) = '' then 1 else 0 end, a.id
             """)
     List<DeliveryArea> findActiveMatches(@Param("district") String district, @Param("town") String town);
 

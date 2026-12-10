@@ -9,6 +9,9 @@ import static com.apgift.orders.OrderTestSupport.body;
 import static com.apgift.orders.OrderTestSupport.cartRevision;
 import static com.apgift.orders.OrderTestSupport.checkoutJson;
 import static com.apgift.orders.OrderTestSupport.earliestDate;
+import static com.apgift.orders.OrderTestSupport.num;
+import static com.apgift.orders.OrderTestSupport.savedAddressCheckoutJson;
+import static com.apgift.orders.OrderTestSupport.townArea;
 import static com.apgift.orders.OrderTestSupport.product;
 import static com.apgift.orders.OrderTestSupport.stock;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -223,7 +226,7 @@ class OrderIntegrationTest {
         mvc.perform(as(post("/api/v1/orders"), customer).header("Idempotency-Key", "key-area-0001")
                         .content(checkoutJson(rev, "OtherDistrict", areaId, date, "COD", null)))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.code").value("DELIVERY_AREA_ADDRESS_MISMATCH"));
+                .andExpect(jsonPath("$.code").value("DELIVERY_DESTINATION_NOT_ELIGIBLE"));
         mvc.perform(as(post("/api/v1/orders"), customer).header("Idempotency-Key", "key-rev-00001")
                         .content(checkoutJson(rev + 5, district, areaId, date, "COD", null)))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CART_CHANGED"));
@@ -234,6 +237,75 @@ class OrderIntegrationTest {
         mvc.perform(post("/api/v1/orders").header("X-Requested-With", "XMLHttpRequest")
                         .contentType("application/json").content(checkoutJson(rev, district, areaId, date, "COD", null)))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void deliveryAreaIsResolvedFromTheAddressPreferringTheTownArea() throws Exception {
+        long townAreaId = townArea(mvc, owner, district, "Maho Town", "150.00");
+        addToCart(mvc, customer, bear, 1, null);
+        long rev = cartRevision(mvc, customer);
+        // the town-specific area wins over the district-wide one, whatever the client sent
+        mvc.perform(as(post("/api/v1/orders"), customer).header("Idempotency-Key", "key-town-mismatch")
+                        .content(checkoutJson(rev, "Maho Town", district, areaId, date)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("DELIVERY_AREA_ADDRESS_MISMATCH"));
+        // availability resolves the same area from district + town (case and spacing do not matter)
+        mvc.perform(get("/api/v1/delivery/availability").param("district", district.toLowerCase())
+                        .param("town", "  maho   town ").param("variantId", Long.toString(bear)))
+                .andExpect(jsonPath("$.destination.eligible").value(true))
+                .andExpect(jsonPath("$.destination.area.id").value(townAreaId))
+                .andExpect(jsonPath("$.destination.deliveryCharge").value("150.00"));
+        String result = checkout(customer, "key-town-0000001", checkoutJson(rev, "Maho Town", district, null, date));
+        assertThat((String) JsonPath.read(result, "$.standardOrder.deliveryCharge")).isEqualTo("150.00");
+        assertThat(jdbc.queryForObject("select delivery_area_id from orders where reference = ?", Long.class,
+                (String) JsonPath.read(result, "$.standardOrder.reference"))).isEqualTo(townAreaId);
+        // any other town of the district falls back to the district-wide area
+        addToCart(mvc, customer, bear, 1, null);
+        String other = checkout(customer, "key-town-0000002",
+                checkoutJson(cartRevision(mvc, customer), "Somewhere Else", district, areaId, date));
+        assertThat((String) JsonPath.read(other, "$.standardOrder.deliveryCharge")).isEqualTo("300.00");
+    }
+
+    @Test
+    void townOnlyDistrictsAndInactiveAreasAreNotDeliverable() throws Exception {
+        String n = Long.toString(System.nanoTime());
+        String townOnly = "M4TownOnly" + n.substring(n.length() - 6);
+        long kandyArea = townArea(mvc, owner, townOnly, "Peradeniya", "400.00");
+        addToCart(mvc, customer, bear, 1, null);
+        long rev = cartRevision(mvc, customer);
+        mvc.perform(as(post("/api/v1/orders"), customer).header("Idempotency-Key", "key-townonly-001")
+                        .content(checkoutJson(rev, "Katugastota", townOnly, kandyArea, date)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("DELIVERY_DESTINATION_NOT_ELIGIBLE"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Katugastota")));
+        jdbc.update("update delivery_areas set active = false where id = ?", kandyArea);
+        mvc.perform(as(post("/api/v1/orders"), customer).header("Idempotency-Key", "key-townonly-002")
+                        .content(checkoutJson(rev, "Peradeniya", townOnly, null, date)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("DELIVERY_DESTINATION_NOT_ELIGIBLE"));
+        assertThat(jdbc.queryForObject("select count(*) from orders where customer_id = ?", Long.class,
+                customer.id())).isZero();
+    }
+
+    @Test
+    void savedAddressesAreValidatedAgainstTheirResolvedArea() throws Exception {
+        long elsewhere = num(body(mvc.perform(as(post("/api/v1/me/addresses"), customer).content("""
+                {"label":"Office","recipientName":"Amaya Silva","recipientPhone":"0771234567",
+                 "addressLine1":"5 Lake Road","city":"Nowhere","district":"NoAreaDistrict"}
+                """)).andExpect(status().isCreated())), "$.id");
+        long home = num(body(mvc.perform(as(post("/api/v1/me/addresses"), customer).content("""
+                {"label":"Home","recipientName":"Amaya Silva","recipientPhone":"0771234567",
+                 "addressLine1":"7 Hill Street","city":"Maho","district":"%s"}
+                """.formatted(district))).andExpect(status().isCreated())), "$.id");
+        addToCart(mvc, customer, bear, 1, null);
+        long rev = cartRevision(mvc, customer);
+        // a saved address outside every area cannot borrow another area's charge
+        mvc.perform(as(post("/api/v1/orders"), customer).header("Idempotency-Key", "key-saved-000001")
+                        .content(savedAddressCheckoutJson(rev, elsewhere, areaId, date)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("DELIVERY_DESTINATION_NOT_ELIGIBLE"));
+        String result = checkout(customer, "key-saved-000002", savedAddressCheckoutJson(rev, home, null, date));
+        assertThat((String) JsonPath.read(result, "$.standardOrder.deliveryCharge")).isEqualTo("300.00");
     }
 
     @Test
