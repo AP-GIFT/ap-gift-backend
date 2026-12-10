@@ -446,6 +446,8 @@ class AccountsModuleIntegrationTest {
         mockMvc.perform(get("/api/v1/business"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.businessName").value("AP Gift and Teddy Bears"))
+                .andExpect(jsonPath("$.contactPhone").value("+94760399105"))
+                .andExpect(jsonPath("$.whatsappNumber").value("+94760399105"))
                 .andExpect(jsonPath("$.faqs", hasSize(4)))
                 .andExpect(jsonPath("$.policies", hasSize(0))); // drafts are not public
     }
