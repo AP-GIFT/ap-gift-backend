@@ -15,17 +15,26 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param maxGiftBoxUnits  maximum number of product units inside one gift box
  * @param bulkMinQuantity  smallest quantity accepted for a bulk purchase inquiry
  * @param minLeadWorkingDays minimum working days before a preferred bulk delivery date (Sundays excluded)
+ * @param cookieSameSite   SameSite of the guest cart cookie: Lax (default, frontend and API on the same site) or None
+ *                         (cross-site hosting; then the cookie must also be Secure)
  */
 @ConfigurationProperties(prefix = "app.personalization")
 public record PersonalizationProperties(Duration guestCartTtl, Boolean cookieSecure, Integer maxLineQuantity,
         Integer maxCartItems, Integer maxGiftBoxUnits, Integer maxGiftBoxSpecialItems, Integer maxCartFiles,
         Integer guestCartsPerHour, Integer uploadsPerHour, Integer bulkMinQuantity, Integer minLeadWorkingDays,
         List<String> occasions, List<String> relationships, List<String> boxStyles, List<String> boxColours,
-        List<String> wrappingStyles) {
+        List<String> wrappingStyles, String cookieSameSite) {
 
     public PersonalizationProperties {
         guestCartTtl = guestCartTtl == null ? Duration.ofDays(30) : guestCartTtl;
         cookieSecure = cookieSecure == null || cookieSecure;
+        cookieSameSite = cookieSameSite == null || cookieSameSite.isBlank() ? "Lax" : cookieSameSite.trim();
+        if (!List.of("Lax", "Strict", "None").contains(cookieSameSite)) {
+            throw new IllegalStateException("CART_COOKIE_SAMESITE must be Lax, Strict or None");
+        }
+        if (cookieSameSite.equals("None") && !cookieSecure) {
+            throw new IllegalStateException("CART_COOKIE_SAMESITE=None needs CART_COOKIE_SECURE=true");
+        }
         maxLineQuantity = maxLineQuantity == null ? 20 : maxLineQuantity;
         maxCartItems = maxCartItems == null ? 30 : maxCartItems;
         maxGiftBoxUnits = maxGiftBoxUnits == null ? 12 : maxGiftBoxUnits;
