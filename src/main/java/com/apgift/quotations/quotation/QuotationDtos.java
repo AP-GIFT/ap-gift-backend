@@ -30,11 +30,6 @@ public final class QuotationDtos {
             @NotNull @Min(1) @Max(999) Integer quantity,
             @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal unitPrice,
             @Size(max = 500) String note) {
-
-        public Object substitution() {
-                // TODO Auto-generated method stub
-                throw new UnsupportedOperationException("Unimplemented method 'substitution'");
-        }
     }
 
     public record ChargeInput(

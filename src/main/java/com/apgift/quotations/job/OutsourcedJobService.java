@@ -274,6 +274,10 @@ public class OutsourcedJobService {
         if (!p.isActive()) {
             throw new BusinessRuleException("PROVIDER_INACTIVE", "This provider is inactive. Choose another provider.");
         }
+        if (!type.acceptsProviderServiceType(p.getServiceType())) {
+            throw new BusinessRuleException("PROVIDER_SERVICE_TYPE_MISMATCH",
+                    "This provider does not offer the service required for this job.");
+        }
         return p.getId();
     }
 
