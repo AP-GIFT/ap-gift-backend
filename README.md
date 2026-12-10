@@ -161,12 +161,14 @@ shop's 10 default categories, products, product_occasions, product_variants, pro
 - Other modules use `com.apgift.catalog.api.CatalogLookupService` (variant snapshots with current prices).
 
 ## Demo data (optional, local demos only)
-Set `DEMO_SEED=true` in `.env` and start the backend once. It adds 15 sample products (teddy bears, soft toy, name,
-photo and couple mugs, ribbon bouquets, chocolates, ready gift boxes, photo frame, Christmas set, greeting card,
-plus a quotation-only custom cake and custom hamper) with prices in LKR, options, personalisation fields, original
-illustrated images (`src/main/resources/demo/images`, see `docs/ASSETS.md`) and opening stock, plus 4 delivery
-areas and 2 blocked dates. Everything goes through the normal catalog, upload, inventory and delivery services.
-Running it again skips anything that already exists. Then set `DEMO_SEED=false` (or delete the line).
+Set `DEMO_SEED=true` in `.env` and start the backend once. It adds 24 sample products (teddy bears from 30 cm
+to a 120 cm giant, bunny, name/photo/couple mugs, rose and pastel bouquets, chocolate boxes, gift boxes, photo
+frame and photo cushion, Christmas set, greeting card, candle set, wallet gift box, baby set, plus a quotation-only
+custom cake and custom hamper) with prices in LKR, options, personalisation fields, four photos each
+(`src/main/resources/demo/images`, see `docs/ASSETS.md`) and opening stock, plus 4 delivery areas and 2 blocked
+dates. Everything goes through the normal catalog, upload, inventory and delivery services.
+Running it again skips anything that already exists. Demo products from an older seed get the new photos, and
+old demo products that are no longer in the list are archived. Then set `DEMO_SEED=false` (or delete the line).
 
 `DEMO_SEED=remove` archives the demo products (found by their demo images), deactivates the demo areas and deletes
 the demo blocked dates; past orders keep their history. The owner can also archive any product by hand.
