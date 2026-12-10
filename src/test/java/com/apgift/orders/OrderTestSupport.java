@@ -97,6 +97,39 @@ final class OrderTestSupport {
         return num(body, "$.id");
     }
 
+    /** Owner-approved area for one town of a district (town null = the whole district); returns the area id. */
+    static long townArea(MockMvc mvc, Account owner, String district, String town, String charge) throws Exception {
+        String body = body(mvc.perform(as(post("/api/v1/admin/settings/delivery/areas"), owner).content(
+                ("{\"name\":\"%s area\",\"district\":\"%s\",\"town\":%s,\"deliveryCharge\":\"%s\","
+                        + "\"cakeDeliveryAllowed\":true,\"extraLeadWorkingDays\":0}").formatted(
+                        town == null ? district : town, district, town == null ? "null" : "\"" + town + "\"",
+                        charge))).andExpect(status().isCreated()));
+        return num(body, "$.id");
+    }
+
+    /** Checkout body with a new address (city + district) and an optional area id (null = let the server resolve). */
+    static String checkoutJson(long revision, String city, String district, Long areaId, String date) {
+        return """
+                {"cartRevision":%d,
+                 "customer":{"fullName":"Amaya Silva","phone":"+94 77 123 4567","email":null},
+                 "recipient":{"sameAsCustomer":true},
+                 "delivery":{"address":{"addressLine1":"12 Sample Lane","city":"%s","district":"%s"},
+                             "areaId":%s,"date":"%s"},
+                 "paymentMethod":"COD","expectedStandardSubtotal":null,"acceptPolicies":true}
+                """.formatted(revision, city, district, areaId == null ? "null" : areaId.toString(), date);
+    }
+
+    /** Checkout body that uses one of the customer's saved addresses. */
+    static String savedAddressCheckoutJson(long revision, long savedAddressId, Long areaId, String date) {
+        return """
+                {"cartRevision":%d,
+                 "customer":{"fullName":"Amaya Silva","phone":"+94 77 123 4567","email":null},
+                 "recipient":{"sameAsCustomer":true},
+                 "delivery":{"savedAddressId":%d,"areaId":%s,"date":"%s"},
+                 "paymentMethod":"COD","expectedStandardSubtotal":null,"acceptPolicies":true}
+                """.formatted(revision, savedAddressId, areaId == null ? "null" : areaId.toString(), date);
+    }
+
     static String earliestDate(MockMvc mvc, long areaId, long... variantIds) throws Exception {
         StringBuilder url = new StringBuilder("/api/v1/delivery/availability?areaId=" + areaId);
         for (long v : variantIds) {
