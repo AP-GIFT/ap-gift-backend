@@ -189,13 +189,22 @@ class OutsourcedJobIntegrationTest {
     @Test
     void cakeJobsNeedAProviderAndJobsAreListedWithSummaryAndFilters() throws Exception {
         long cakes = provider("Sample Cake Studio " + n, "CAKE_PREPARATION");
+        long printer = provider("Sample Printer " + n, "MUG_PRINTING");
         mvc.perform(as(post("/api/v1/admin/jobs"), owner).content("""
                 {"orderReference":"%s","jobType":"CAKE_PREPARATION","dueDate":"%s"}""".formatted(ref, date)))
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("PROVIDER_REQUIRED"));
+        mvc.perform(as(post("/api/v1/admin/jobs"), owner).content("""
+                {"orderReference":"%s","jobType":"CAKE_PREPARATION","providerId":%d,"dueDate":"%s"}"""
+                .formatted(ref, printer, date)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("PROVIDER_SERVICE_TYPE_MISMATCH"));
         long cake = num(createJob("""
                 {"orderReference":"%s","jobType":"CAKE_PREPARATION","providerId":%d,"dueDate":"%s",
                  "estimatedCost":"2200.00","description":"Chocolate cake, 1 kg"}""".formatted(ref, cakes, date)),
                 "$.job.id");
+        patchJob(cake, "{\"providerId\":%d}".formatted(printer))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("PROVIDER_SERVICE_TYPE_MISMATCH"));
         long bouquet = num(createJob("""
                 {"orderReference":"%s","jobType":"FLOWER_PREPARATION","title":"Rose bouquet","dueDate":"%s",
                  "estimatedCost":"300.00"}""".formatted(ref, date)), "$.job.id");
