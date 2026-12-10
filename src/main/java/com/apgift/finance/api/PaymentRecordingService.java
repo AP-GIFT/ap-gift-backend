@@ -66,6 +66,9 @@ public class PaymentRecordingService {
         String key = requireKey(command.idempotencyKey());
         PaymentObligation o = obligations.lockByOrderId(command.orderId())
                 .orElseThrow(PaymentObligationService::notFound);
+        if (command.method() == PaymentMethod.STRIPE || o.getPaymentMethod() == PaymentMethod.STRIPE) {
+            throw new BusinessRuleException("STRIPE_VERIFICATION_REQUIRED", "Card payments are verified by Stripe.");
+        }
         BigDecimal amount = OutstandingBalance.requireAmount(command.amount(), "The payment amount");
         PaymentTransaction repeated = repeatOf(key, o, amount, TransactionKind.PAYMENT);
         if (repeated != null) {
@@ -172,7 +175,7 @@ public class PaymentRecordingService {
     }
 
     /**
-     * Records a refund already given to the customer (there is no gateway: the owner pays it back manually). The
+     * Records a refund already given to the customer. The
      * refund cannot exceed the net amount paid; the outstanding balance follows the rule due - (payments - refunds).
      */
     @Transactional
@@ -184,10 +187,28 @@ public class PaymentRecordingService {
         BigDecimal amount = OutstandingBalance.requireAmount(command.amount(), "The refund amount");
         PaymentTransaction repeated = repeatOf(key, o, amount, TransactionKind.REFUND);
         if (repeated != null) {
+            if (repeated.getPaymentMethod() == PaymentMethod.STRIPE
+                    && (command.method() != PaymentMethod.STRIPE
+                    || !java.util.Objects.equals(repeated.getReference(), trim(command.reference())))) {
+                throw new ConflictException("IDEMPOTENCY_KEY_REUSED",
+                        "This idempotency key was already used for a different refund.");
+            }
             return toView(repeated);
         }
         if (command.method() == null) {
             throw new BusinessRuleException("PAYMENT_METHOD_REQUIRED", "Choose how the refund was paid.");
+        }
+        String reference = trim(command.reference());
+        if (o.getPaymentMethod() == PaymentMethod.STRIPE || command.method() == PaymentMethod.STRIPE) {
+            if (o.getPaymentMethod() != command.method() || reference == null
+                    || !reference.matches("re_[A-Za-z0-9]{1,97}")) {
+                throw new BusinessRuleException("STRIPE_REFUND_REFERENCE_REQUIRED",
+                        "Record the completed sandbox refund using its Stripe refund ID.");
+            }
+            if (transactions.existsByPaymentMethodAndKindAndReference(PaymentMethod.STRIPE, TransactionKind.REFUND,
+                    reference)) {
+                throw new ConflictException("STRIPE_REFUND_ALREADY_RECORDED", "This Stripe refund is already recorded.");
+            }
         }
         String reason = trim(command.reason());
         if (reason == null || reason.length() > 300) {
@@ -200,7 +221,7 @@ public class PaymentRecordingService {
                     "The refund is more than the net amount paid (LKR " + paid.toPlainString() + ").");
         }
         PaymentTransaction saved = transactions.saveAndFlush(new PaymentTransaction(o.getId(), TransactionKind.REFUND,
-                command.method(), amount, command.refundedOn(), trim(command.reference()), null, key, owner.userId(),
+                command.method(), amount, command.refundedOn(), reference, null, key, owner.userId(),
                 reason, businessTime.now()));
         obligationService.refreshStatus(o);
         Map<String, Object> details = new LinkedHashMap<>();
@@ -282,6 +303,9 @@ public class PaymentRecordingService {
     private static String requireKey(String key) {
         if (key == null || key.isBlank() || key.length() > 100) {
             throw new BusinessRuleException("IDEMPOTENCY_KEY_REQUIRED", "An idempotency key (max 100) is required.");
+        }
+        if (key.startsWith("stripe-capture:")) {
+            throw new BusinessRuleException("IDEMPOTENCY_KEY_RESERVED", "Choose a different idempotency key.");
         }
         return key;
     }

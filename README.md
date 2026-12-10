@@ -56,6 +56,35 @@ cd ap-gift-backend
 
 On macOS or Linux use `./mvnw` instead of `.\mvnw.cmd`.
 
+## Stripe Checkout sandbox
+
+Point `DB_URL` at a disposable local PostgreSQL database. Clear `DB_DIRECT_URL` or set it to the same local
+database so Flyway runs there as well. Set the matching local username and password. Run the Stripe CLI in another terminal:
+
+```sh
+stripe login
+stripe listen --events checkout.session.completed,checkout.session.expired --forward-to localhost:8080/api/v1/webhooks/stripe
+```
+
+In the ignored backend `.env`, set `STRIPE_ENABLED=true`, `STRIPE_SECRET_KEY` to a key from the same
+Stripe sandbox, and `STRIPE_WEBHOOK_SECRET` to the signing secret printed by `stripe listen`.
+`FRONTEND_BASE_URL` must match the storefront origin (local default `http://localhost:5173`).
+Start the backend and frontend, then select **Card payment** on checkout and continue from the order
+confirmation. For custom orders with a card preference, accept the final quotation and pay from order details.
+Use a [Stripe test card](https://docs.stripe.com/testing). Return to the order and confirm the payment status
+changes after verification. Reopening checkout should resume its session while it is usable.
+
+Checkout methods are advertised by `GET /api/v1/payment-methods`. The customer route
+`POST /api/v1/orders/{reference}/stripe-checkout` creates or resumes a session for the customer's
+own payable order. Use `?start=false` to reconcile an existing session without starting a new one.
+Only a verified sandbox charge can write a Stripe payment to the finance ledger.
+
+An open session expires after about one hour. To cancel an unpaid order sooner, expire the session in
+Stripe first and let the expiration webhook reach the backend. To refund a verified sandbox payment,
+complete the refund through Stripe, then record it in the owner payment ledger using the Stripe refund ID.
+Use the resulting order and payment statuses to review cancellation. This sandbox flag is disabled by
+default and startup rejects it under the production profile.
+
 ## Tests
 
 ```powershell

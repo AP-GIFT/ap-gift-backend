@@ -79,6 +79,7 @@ public class SecurityConfig {
                     auth.requestMatchers(HttpMethod.GET, ApiPaths.V1 + "/tracking/*").permitAll();
                     // Module 7: enabled checkout payment methods (no bank account details)
                     auth.requestMatchers(HttpMethod.GET, ApiPaths.V1 + "/payment-methods").permitAll();
+                    auth.requestMatchers(HttpMethod.POST, ApiPaths.V1 + "/webhooks/stripe").permitAll();
                     auth.requestMatchers("/error").permitAll();
                     if (apiDocsEnabled) {
                         auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();

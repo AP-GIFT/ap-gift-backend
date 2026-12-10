@@ -15,7 +15,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 /**
- * Immutable ledger row for money actually received or refunded. Created only by an owner. The unique
+ * Immutable ledger row for money actually received or refunded. The unique
  * idempotency key and the unique proof id stop the same payment from being recorded twice.
  */
 @Entity
@@ -52,7 +52,7 @@ public class PaymentTransaction {
     @Column(name = "idempotency_key", nullable = false, updatable = false, length = 100)
     private String idempotencyKey;
 
-    @Column(name = "recorded_by", nullable = false, updatable = false)
+    @Column(name = "recorded_by", updatable = false)
     private Long recordedBy;
 
     @Column(updatable = false, length = 300)
@@ -75,6 +75,15 @@ public class PaymentTransaction {
     private BigDecimal courierFee;
 
     protected PaymentTransaction() {
+    }
+
+    public static PaymentTransaction stripeCapture(Long obligationId, BigDecimal amount, LocalDate receivedOn,
+            String intentId, Instant createdAt) {
+        PaymentTransaction transaction = new PaymentTransaction(obligationId, TransactionKind.PAYMENT,
+                PaymentMethod.STRIPE, amount, receivedOn, intentId, null, "stripe-capture:" + intentId, null,
+                "Verified Stripe sandbox payment", createdAt);
+        transaction.createdBy = "stripe-sandbox";
+        return transaction;
     }
 
     public PaymentTransaction(Long obligationId, TransactionKind kind, PaymentMethod paymentMethod, BigDecimal amount,

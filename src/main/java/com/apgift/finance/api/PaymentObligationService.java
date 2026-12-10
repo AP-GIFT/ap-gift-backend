@@ -4,6 +4,7 @@ import com.apgift.common.audit.AuditLogService;
 import com.apgift.common.exception.ApiException;
 import com.apgift.common.exception.BusinessRuleException;
 import com.apgift.common.exception.ConflictException;
+import com.apgift.common.util.BusinessTime;
 import com.apgift.finance.api.PaymentContracts.BankTransferInstructions;
 import com.apgift.finance.api.PaymentContracts.ObligationRequest;
 import com.apgift.finance.api.PaymentContracts.PaymentSummary;
@@ -15,6 +16,7 @@ import com.apgift.finance.payment.PaymentTransaction;
 import com.apgift.finance.payment.PaymentTransactionRepository;
 import com.apgift.finance.payment.ProofStatus;
 import com.apgift.finance.settings.PaymentSettingsService;
+import com.apgift.finance.stripe.StripeAttempts;
 import com.apgift.finance.web.PaymentDtos.BankDetails;
 import java.math.BigDecimal;
 import java.util.Collection;
@@ -40,16 +42,20 @@ public class PaymentObligationService {
     private final PaymentMethodValidator methods;
     private final PaymentSettingsService settings;
     private final AuditLogService audit;
+    private final StripeAttempts stripeAttempts;
+    private final BusinessTime time;
 
     public PaymentObligationService(PaymentObligationRepository obligations, PaymentTransactionRepository transactions,
             PaymentProofRepository proofs, PaymentMethodValidator methods, PaymentSettingsService settings,
-            AuditLogService audit) {
+            AuditLogService audit, StripeAttempts stripeAttempts, BusinessTime time) {
         this.obligations = obligations;
         this.transactions = transactions;
         this.proofs = proofs;
         this.methods = methods;
         this.settings = settings;
         this.audit = audit;
+        this.stripeAttempts = stripeAttempts;
+        this.time = time;
     }
 
     /**
@@ -163,6 +169,11 @@ public class PaymentObligationService {
         if (o.getStatus() == com.apgift.finance.api.PaymentStatus.CANCELLED) {
             return summarize(o);
         }
+        if (o.getPaymentMethod() == PaymentMethod.STRIPE && stripeAttempts.active(o.getId())
+                .filter(attempt -> attempt.sessionId() != null || time.now().isBefore(attempt.expiresAt())).isPresent()) {
+            throw new ConflictException("STRIPE_CHECKOUT_ACTIVE",
+                    "A Stripe checkout is still active. Close it in Stripe or wait for its expiration to be verified.");
+        }
         // Money already received must be refunded first (Module 7 Part B refunds); a fully refunded order can close.
         if (OutstandingBalance.netPaid(transactions.findByObligationIdOrderByCreatedAtAsc(o.getId())).signum() > 0) {
             throw new ConflictException("PAYMENT_ALREADY_RECORDED",
@@ -173,6 +184,15 @@ public class PaymentObligationService {
         audit.record("PAYMENT_OBLIGATION_CANCELLED", "PAYMENT_OBLIGATION", o.getId(),
                 Map.of("orderReference", o.getOrderReference()));
         return summarize(o);
+    }
+
+    /** An online order can leave the shop only once its ledger shows the amount was paid. */
+    @Transactional
+    public void requireStripePaidForDispatch(long orderId) {
+        PaymentObligation o = obligations.lockByOrderId(orderId).orElseThrow(PaymentObligationService::notFound);
+        if (o.getStatus() != PaymentStatus.PAID) {
+            throw new ConflictException("STRIPE_PAYMENT_DUE", "Wait for verified card payment before dispatch or collection.");
+        }
     }
 
     /** Recomputes and stores the derived status after a payment or proof change (caller holds the row lock). */
