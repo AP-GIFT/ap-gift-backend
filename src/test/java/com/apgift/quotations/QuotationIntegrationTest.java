@@ -184,6 +184,21 @@ class QuotationIntegrationTest {
     }
 
     @Test
+    void ownerCanTemporarilyRemoveEveryDraftItemWhileEditing() throws Exception {
+        long id = num(createDraft(), "$.id");
+        mvc.perform(as(patch("/api/v1/admin/quotations/" + id + "/draft"), owner)
+                .content("""
+                        {"items":[],"charges":[{"type":"DELIVERY","amount":"0.00"}]}
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isEmpty());
+
+        mvc.perform(as(post("/api/v1/admin/quotations/" + id + "/send"), owner).content("{}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("QUOTATION_ITEMS_REQUIRED"));
+    }
+
+    @Test
     void revisionsKeepHistoryImmutableAndStaleOrDuplicateAcceptanceIsRejected() throws Exception {
         long v1 = draftAndSend(1, "1200.00");
         // customer asks for changes: back to review, v1 closed

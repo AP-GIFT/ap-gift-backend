@@ -20,8 +20,8 @@ public final class QuotationDtos {
     // ------------------------------------------------------------------ requests
 
     /**
-     * One quotation line. {@code sourceItemReference} links it to the customer's requested item; a different
-     * {@code variantId} (or a line without a source) is a proposed substitution or added sourcing item.
+     * One quotation line. {@code sourceItemReference} links it to the customer's requested item. {@code substitution}
+     * identifies owner-proposed alternatives and added sourcing items.
      */
     public record ItemInput(
             @Size(max = 80) String sourceItemReference,
@@ -30,6 +30,11 @@ public final class QuotationDtos {
             @NotNull @Min(1) @Max(999) Integer quantity,
             @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal unitPrice,
             @Size(max = 500) String note) {
+
+        public Object substitution() {
+                // TODO Auto-generated method stub
+                throw new UnsupportedOperationException("Unimplemented method 'substitution'");
+        }
     }
 
     public record ChargeInput(
@@ -39,7 +44,7 @@ public final class QuotationDtos {
     }
 
     public record DraftRequest(
-            @NotNull @Size(min = 1, max = 50) List<@Valid ItemInput> items,
+            @NotNull @Size(max = 50) List<@Valid ItemInput> items,
             @NotNull @Size(max = 20) List<@Valid ChargeInput> charges,
             LocalDate proposedDeliveryDate,
             @Min(0) @Max(60) Integer extraPreparationDays,

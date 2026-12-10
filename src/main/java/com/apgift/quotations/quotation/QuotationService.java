@@ -312,7 +312,8 @@ public class QuotationService {
             if (variantId == null && src != null) {
                 productId = src.productId();
             }
-            boolean substitution = src == null || variantId != null && !variantId.equals(src.variantId());
+            boolean substitution = src == null
+                    || variantId != null && !variantId.equals(src.variantId());
             items.add(new QuotationItem(n, src == null ? null : src.itemReference(), productId, variantId,
                     truncate(title, 200), src == null ? null : src.quantity(), in.quantity(), Money.of(in.unitPrice()),
                     substitution, blank(in.note())));
