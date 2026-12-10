@@ -181,9 +181,15 @@ public class PayableService {
     @Transactional(readOnly = true)
     public Map<Long, Payable> forPurchases(Collection<Long> purchaseIds) {
         Map<Long, Payable> result = new LinkedHashMap<>();
+        if (purchaseIds == null || purchaseIds.isEmpty()) {
+            return result;
+        }
+        Map<Long, List<PayablePayment>> byPurchase = payments.findByPurchaseIdIn(purchaseIds).stream()
+                .sorted(java.util.Comparator.comparing(PayablePayment::getCreatedAt).thenComparing(PayablePayment::getId))
+                .collect(Collectors.groupingBy(PayablePayment::getPurchaseId));
         for (Long id : purchaseIds) {
             inventory.purchaseCost(id).ifPresent(pc -> result.put(id,
-                    purchasePayable(pc, payments.findByPurchaseIdOrderByCreatedAtAscIdAsc(id))));
+                    purchasePayable(pc, byPurchase.getOrDefault(id, List.of()))));
         }
         return result;
     }

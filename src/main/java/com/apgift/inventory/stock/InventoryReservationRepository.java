@@ -14,6 +14,9 @@ public interface InventoryReservationRepository extends JpaRepository<InventoryR
             + " order by r.variantId")
     List<InventoryReservation> lockByReference(@Param("type") String referenceType, @Param("id") String referenceId);
 
+    List<InventoryReservation> findByReferenceTypeAndReferenceIdInOrderByVariantId(String referenceType,
+            java.util.Collection<String> referenceIds);
+
     List<InventoryReservation> findByReferenceTypeAndReferenceIdOrderByVariantId(String referenceType,
             String referenceId);
 

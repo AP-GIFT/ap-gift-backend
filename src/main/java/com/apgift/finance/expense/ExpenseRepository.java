@@ -16,6 +16,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long>, JpaSpec
 
     List<Expense> findByOrderIdAndStatusOrderByExpenseDateAscIdAsc(Long orderId, Expense.Status status);
 
+    List<Expense> findByOrderIdInAndStatusOrderByExpenseDateAscIdAsc(java.util.Collection<Long> orderIds,
+            Expense.Status status);
+
     List<Expense> findByExpenseDateBetweenAndStatus(LocalDate from, LocalDate to, Expense.Status status);
 
     long countByCategoryId(Long categoryId);

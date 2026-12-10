@@ -12,6 +12,13 @@ public interface CourierCostProvider {
 
     Optional<CourierCost> actualCourierCost(long orderId);
 
+    /** The same for many orders; orders without a recorded cost are left out. Override to use one query. */
+    default java.util.Map<Long, CourierCost> actualCourierCosts(java.util.Collection<Long> orderIds) {
+        java.util.Map<Long, CourierCost> result = new java.util.HashMap<>();
+        orderIds.forEach(id -> actualCourierCost(id).ifPresent(c -> result.put(id, c)));
+        return result;
+    }
+
     /** @param source short label of where the figure was recorded, for example "Delivery record D-123" */
     record CourierCost(BigDecimal amount, String courierName, String source) {
     }

@@ -21,6 +21,8 @@ public interface OutsourcedJobRepository extends JpaRepository<OutsourcedJob, Lo
 
     List<OutsourcedJob> findByOrderIdOrderByIdAsc(Long orderId);
 
+    List<OutsourcedJob> findByOrderIdInOrderByIdAsc(java.util.Collection<Long> orderIds);
+
     List<OutsourcedJob> findByStatusIn(List<JobStatus> statuses);
 
     List<OutsourcedJob> findByActualCostRecordedAtGreaterThanEqualAndActualCostRecordedAtLessThan(Instant from,

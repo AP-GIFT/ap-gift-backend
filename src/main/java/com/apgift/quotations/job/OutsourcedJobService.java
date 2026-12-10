@@ -78,8 +78,10 @@ public class OutsourcedJobService {
             int size) {
         LocalDate today = time.today();
         Map<Long, ProviderRef> providerRefs = providerRefs();
-        List<JobRow> all = jobs.findAllByOrderByDueDateAscIdAsc().stream()
-                .map(j -> row(j, providerRefs, today)).toList();
+        List<OutsourcedJob> list = jobs.findAllByOrderByDueDateAscIdAsc();
+        Map<String, DesignSummary> designsByItem = designs.findBySubjects(DesignApprovalService.SUBJECT_ORDER_ITEM,
+                list.stream().map(OutsourcedJob::getOrderItemReference).filter(r -> r != null).distinct().toList());
+        List<JobRow> all = list.stream().map(j -> row(j, providerRefs, today, designsByItem)).toList();
         String needle = q == null || q.isBlank() ? null : q.trim().toLowerCase();
         Predicate<JobRow> filter = r -> (needle == null || r.reference().toLowerCase().contains(needle)
                 || r.orderReference().toLowerCase().contains(needle) || r.title().toLowerCase().contains(needle)
@@ -304,10 +306,17 @@ public class OutsourcedJobService {
     }
 
     JobRow row(OutsourcedJob j, Map<Long, ProviderRef> refs, LocalDate today) {
+        return row(j, refs, today, null);
+    }
+
+    /** designsByItem: designs already loaded for a list of jobs; null to look up the design of this job. */
+    private JobRow row(OutsourcedJob j, Map<Long, ProviderRef> refs, LocalDate today,
+            Map<String, DesignSummary> designsByItem) {
         DesignRef design = null;
         if (j.getOrderItemReference() != null) {
-            Optional<DesignSummary> d = designs.findBySubject(DesignApprovalService.SUBJECT_ORDER_ITEM,
-                    j.getOrderItemReference());
+            Optional<DesignSummary> d = designsByItem != null
+                    ? Optional.ofNullable(designsByItem.get(j.getOrderItemReference()))
+                    : designs.findBySubject(DesignApprovalService.SUBJECT_ORDER_ITEM, j.getOrderItemReference());
             design = d.map(s -> new DesignRef(s.id(), s.status(), s.currentVersion(), s.approvedVersion()))
                     .orElse(null);
         }

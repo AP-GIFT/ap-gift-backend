@@ -40,6 +40,15 @@ public class OrderQueryService {
         return orders.findById(orderId).map(OrderQueryService::summary);
     }
 
+    /** For Module 7 costing of many orders at once (one query); missing ids are left out. */
+    @Transactional(readOnly = true)
+    public java.util.List<OrderSummary> findAllById(java.util.Collection<Long> orderIds) {
+        if (orderIds == null || orderIds.isEmpty()) {
+            return java.util.List.of();
+        }
+        return orders.findAllById(orderIds).stream().map(OrderQueryService::summary).toList();
+    }
+
     /** Module 5 dashboard: custom requests the owner still has to review or quote (SUBMITTED or UNDER_REVIEW). */
     @Transactional(readOnly = true)
     public long countCustomRequestsAwaitingReview() {
