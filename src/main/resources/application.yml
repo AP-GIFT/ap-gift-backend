@@ -89,6 +89,7 @@ app:
     email-provider: ${EMAIL_PROVIDER:none} # none | dev-log (dev/test only); real email provider pending
     frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
   storage:
+    type: ${APP_STORAGE_TYPE:database} # database (default, shared by everyone on the same database) | local
     directory: ${APP_STORAGE_DIR:./var/uploads}
   backup:
     directory: ${BACKUP_DIR:./var/backups}

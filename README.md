@@ -160,6 +160,14 @@ shop's 10 default categories, products, product_occasions, product_variants, pro
   `UNKNOWN`. Dashboard blocks from Modules 3 to 8 are `UNAVAILABLE` until they implement `DashboardSources`.
 - Other modules use `com.apgift.catalog.api.CatalogLookupService` (variant snapshots with current prices).
 
+## Uploaded files (images, payment slips, designs)
+Uploaded file bytes are stored in the database (table `stored_file_contents`, `APP_STORAGE_TYPE=database`, the
+default), so every backend that uses the same database (for example each team member's local backend on the shared
+Neon database) shows the same product photos and uploads, with nothing to copy or commit. Files uploaded before this
+were saved in the uploader's `APP_STORAGE_DIR` (`var/uploads`): the backend still reads them from there, and
+copies them into the database at start-up (log line "Uploaded files: copied N ..."), so the person who uploaded them
+only needs to start their backend once. `APP_STORAGE_TYPE=local` keeps bytes on local disk only.
+
 ## Demo data (optional, local demos only)
 Set `DEMO_SEED=true` in `.env` and start the backend once. It adds 24 sample products (teddy bears from 30 cm
 to a 120 cm giant, bunny, name/photo/couple mugs, rose and pastel bouquets, chocolate boxes, gift boxes, photo
