@@ -1,6 +1,8 @@
 package com.apgift.accounts.profile;
 
+import com.apgift.accounts.address.CustomerAddressService;
 import com.apgift.accounts.auth.dto.UserResponse;
+import com.apgift.accounts.session.AuthSessionService;
 import com.apgift.accounts.user.ContactNormalizer;
 import com.apgift.accounts.user.User;
 import com.apgift.accounts.user.UserRepository;
@@ -26,16 +28,30 @@ public class ProfileService {
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final AuditLogService auditLog;
+    private final CustomerAddressService addresses;
+    private final AuthSessionService sessions;
 
-    public ProfileService(UserRepository users, PasswordEncoder passwordEncoder, AuditLogService auditLog) {
+    public ProfileService(UserRepository users, PasswordEncoder passwordEncoder, AuditLogService auditLog,
+            CustomerAddressService addresses, AuthSessionService sessions) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.auditLog = auditLog;
+        this.addresses = addresses;
+        this.sessions = sessions;
     }
 
     @Transactional(readOnly = true)
     public UserResponse get(long userId) {
         return UserResponse.from(activeUser(userId));
+    }
+
+    @Transactional(readOnly = true)
+    public AccountSummaryResponse summary(long userId) {
+        User user = activeUser(userId);
+        long addressCount = addresses.countForUser(userId);
+        int activeSessions = sessions.activeSessions(userId).size();
+        return new AccountSummaryResponse(user.getCreatedAt(), user.isPhoneVerified(), addressCount,
+                addresses.maxAddresses(), activeSessions);
     }
 
     @Transactional
@@ -63,9 +79,12 @@ public class ProfileService {
                 throw new BusinessRuleException("CURRENT_PASSWORD_INCORRECT", "Your current password is incorrect.");
             }
         }
-        if (request.fullName() != null && !request.fullName().trim().equals(user.getFullName())) {
-            user.changeFullName(request.fullName().trim());
-            changed.add("fullName");
+        if (request.fullName() != null) {
+            String normalizedName = request.fullName().trim().replaceAll("\\s+", " ");
+            if (!normalizedName.equals(user.getFullName())) {
+                user.changeFullName(normalizedName);
+                changed.add("fullName");
+            }
         }
         if (emailChanges) {
             if (users.existsByEmailAndIdNot(email, userId)) {

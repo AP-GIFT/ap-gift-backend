@@ -39,6 +39,15 @@ public class CustomerAddressService implements CustomerAddressLookup {
         return AddressResponse.from(owned(userId, addressId));
     }
 
+    @Transactional(readOnly = true)
+    public long countForUser(long userId) {
+        return addresses.countByUserId(userId);
+    }
+
+    public int maxAddresses() {
+        return MAX_ADDRESSES;
+    }
+
     @Transactional
     public AddressResponse create(long userId, AddressRequest request) {
         if (addresses.countByUserId(userId) >= MAX_ADDRESSES) {

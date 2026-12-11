@@ -431,6 +431,17 @@ class AccountsModuleIntegrationTest {
         mockMvc.perform(auth(post("/api/v1/me/addresses"), a).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"label\":\"\",\"recipientPhone\":\"123\"}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+        mockMvc.perform(auth(get("/api/v1/me/addresses/options"), a))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.maxAddresses").value(10))
+                .andExpect(jsonPath("$.districts", hasSize(25)));
+
+        mockMvc.perform(auth(get("/api/v1/me/summary"), a))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.savedAddressCount").value(1))
+                .andExpect(jsonPath("$.maxAddresses").value(10))
+                .andExpect(jsonPath("$.activeSessionCount").value(1));
     }
 
     @Test

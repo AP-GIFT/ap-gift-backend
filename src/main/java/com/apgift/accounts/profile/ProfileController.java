@@ -38,6 +38,11 @@ public class ProfileController {
         return profiles.get(currentUser.id());
     }
 
+    @GetMapping(ApiPaths.V1 + "/me/summary")
+    public AccountSummaryResponse summary() {
+        return profiles.summary(currentUser.id());
+    }
+
     @PatchMapping(ApiPaths.V1 + "/me")
     public UserResponse update(@Valid @RequestBody UpdateProfileRequest request) {
         return profiles.update(currentUser.id(), request);
