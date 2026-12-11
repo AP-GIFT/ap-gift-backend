@@ -35,6 +35,11 @@ public class CustomerAddressController {
         return service.list(currentUser.id());
     }
 
+    @GetMapping(BASE + "/options")
+    public AddressOptionsResponse options() {
+        return new AddressOptionsResponse(service.maxAddresses(), SriLankaDistricts.ALL);
+    }
+
     @GetMapping(BASE + "/{id}")
     public AddressResponse get(@PathVariable long id) {
         return service.get(currentUser.id(), id);

@@ -58,19 +58,23 @@ public class CustomerAddress extends AuditableEntity {
     }
 
     void apply(AddressRequest r, String normalizedPhone) {
-        this.label = r.label().trim();
-        this.recipientName = r.recipientName().trim();
+        this.label = normalizeText(r.label());
+        this.recipientName = normalizeText(r.recipientName());
         this.recipientPhone = normalizedPhone;
-        this.addressLine1 = r.addressLine1().trim();
+        this.addressLine1 = normalizeText(r.addressLine1());
         this.addressLine2 = blankToNull(r.addressLine2());
-        this.city = r.city().trim();
-        this.district = r.district().trim();
+        this.city = normalizeText(r.city());
+        this.district = SriLankaDistricts.canonicalize(r.district());
         this.postalCode = blankToNull(r.postalCode());
         this.deliveryNotes = blankToNull(r.deliveryNotes());
     }
 
     void setDefault(boolean value) {
         this.defaultAddress = value;
+    }
+
+    private static String normalizeText(String value) {
+        return value.trim().replaceAll("\\s+", " ");
     }
 
     private static String blankToNull(String value) {
