@@ -88,7 +88,9 @@ public class ExportService {
                 .map(t -> new ExportTypeView(t.slug(), t.label(), t != ExportType.INVENTORY)).toList();
     }
 
-    @Transactional(readOnly = true)
+    // Not read-only: every export writes a DATA_EXPORTED audit event in the same transaction. A read-only
+    // transaction made PostgreSQL reject that insert, so every export failed with HTTP 500.
+    @Transactional
     public ExportFile export(String type, LocalDate from, LocalDate to) {
         OwnerGuard.requireOwner();
         ExportType t = ExportType.of(type);
