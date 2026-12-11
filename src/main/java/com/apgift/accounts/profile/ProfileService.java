@@ -79,9 +79,12 @@ public class ProfileService {
                 throw new BusinessRuleException("CURRENT_PASSWORD_INCORRECT", "Your current password is incorrect.");
             }
         }
-        if (request.fullName() != null && !request.fullName().trim().equals(user.getFullName())) {
-            user.changeFullName(request.fullName().trim());
-            changed.add("fullName");
+        if (request.fullName() != null) {
+            String normalizedName = request.fullName().trim().replaceAll("\\s+", " ");
+            if (!normalizedName.equals(user.getFullName())) {
+                user.changeFullName(normalizedName);
+                changed.add("fullName");
+            }
         }
         if (emailChanges) {
             if (users.existsByEmailAndIdNot(email, userId)) {
