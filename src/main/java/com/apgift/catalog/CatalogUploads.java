@@ -5,6 +5,8 @@ import com.apgift.common.files.UploadPolicy;
 import java.util.Set;
 
 /** Upload rules for catalog images (public files served by GET /api/v1/files/{id}). */
+/** Upload rules for catalog images (public files served by GET /api/v1/files/{id}). */
+/** Upload rules for catalog images (public files served by GET /api/v1/files/{id}). */
 public final class CatalogUploads {
 
     public static final UploadPolicy PRODUCT_IMAGE = new UploadPolicy("PRODUCT_IMAGE",
